@@ -1,0 +1,436 @@
+{
+  "uid": "lines",
+  "title": "Requests, by any field",
+  "tags": [
+    "watch"
+  ],
+  "schemaVersion": 41,
+  "refresh": "",
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  },
+  "timezone": "browser",
+  "editable": false,
+  "graphTooltip": 1,
+  "templating": {
+    "list": [
+      {
+        "name": "namespace",
+        "label": "Environment",
+        "type": "query",
+        "datasource": {
+          "type": "mysql",
+          "uid": "lines"
+        },
+        "refresh": 2,
+        "includeAll": true,
+        "allValue": "",
+        "multi": true,
+        "sort": 1,
+        "current": {
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        },
+        "query": "SELECT DISTINCT namespace FROM lines.lines WHERE $__timeFilter(time)",
+        "definition": "SELECT DISTINCT namespace FROM lines.lines WHERE $__timeFilter(time)"
+      },
+      {
+        "name": "service",
+        "label": "Program",
+        "type": "query",
+        "datasource": {
+          "type": "mysql",
+          "uid": "lines"
+        },
+        "refresh": 2,
+        "includeAll": true,
+        "allValue": "",
+        "multi": true,
+        "sort": 1,
+        "current": {
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        },
+        "query": "SELECT DISTINCT service FROM lines.lines WHERE $__timeFilter(time)",
+        "definition": "SELECT DISTINCT service FROM lines.lines WHERE $__timeFilter(time)"
+      },
+      {
+        "name": "field",
+        "label": "Field",
+        "type": "textbox",
+        "query": "ip",
+        "current": {
+          "text": "ip",
+          "value": "ip"
+        }
+      },
+      {
+        "name": "value",
+        "label": "has the value",
+        "type": "textbox",
+        "query": "",
+        "current": {
+          "text": "",
+          "value": ""
+        }
+      },
+      {
+        "name": "field2",
+        "label": "and field",
+        "type": "textbox",
+        "query": "path",
+        "current": {
+          "text": "path",
+          "value": "path"
+        }
+      },
+      {
+        "name": "value2",
+        "label": "has the value",
+        "type": "textbox",
+        "query": "",
+        "current": {
+          "text": "",
+          "value": ""
+        }
+      },
+      {
+        "name": "group",
+        "label": "Count by",
+        "type": "textbox",
+        "query": "path",
+        "current": {
+          "text": "path",
+          "value": "path"
+        }
+      }
+    ]
+  },
+  "links": [
+    {
+      "title": "Logs",
+      "type": "link",
+      "url": "/d/logs/logs",
+      "keepTime": true
+    }
+  ],
+  "panels": [
+    {
+      "id": 1,
+      "type": "timeseries",
+      "title": "How many requests",
+      "datasource": {
+        "type": "mysql",
+        "uid": "lines"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 0
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 80,
+            "lineWidth": 0,
+            "stacking": {
+              "mode": "normal"
+            }
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "5xx"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "red"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "4xx"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "3xx"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "2xx"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "transformations": [
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^value (.*)$",
+            "renamePattern": "$1"
+          }
+        }
+      ],
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "mysql",
+            "uid": "lines"
+          },
+          "format": "time_series",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT toStartOfInterval(time, toIntervalSecond(greatest(1, intDiv($__interval_ms, 1000)))) AS time, concat(substring(line.status::String, 1, 1), 'xx') AS metric, count() AS value FROM lines.lines WHERE $__timeFilter(time) AND (${namespace:sqlstring} = '' OR namespace IN (${namespace:sqlstring})) AND (${service:sqlstring} = '' OR service IN (${service:sqlstring})) AND (${value:sqlstring} = '' OR line.${field:raw}::String = ${value:sqlstring}) AND (${value2:sqlstring} = '' OR line.${field2:raw}::String = ${value2:sqlstring}) GROUP BY time, metric ORDER BY time"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "type": "table",
+      "title": "Most often",
+      "datasource": {
+        "type": "mysql",
+        "uid": "lines"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 0
+      },
+      "options": {
+        "cellHeight": "sm",
+        "showHeader": true
+      },
+      "description": "By the field in \"Count by\". Fields inside others have a point, such as waf.action.",
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "none"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "requests"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 120
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "failed"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 120
+              }
+            ]
+          }
+        ]
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "mysql",
+            "uid": "lines"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT line.${group:raw}::String AS `${group:raw}`, count() AS requests, countIf(line.status::String LIKE '5%') AS failed FROM lines.lines WHERE $__timeFilter(time) AND (${namespace:sqlstring} = '' OR namespace IN (${namespace:sqlstring})) AND (${service:sqlstring} = '' OR service IN (${service:sqlstring})) AND (${value:sqlstring} = '' OR line.${field:raw}::String = ${value:sqlstring}) AND (${value2:sqlstring} = '' OR line.${field2:raw}::String = ${value2:sqlstring}) GROUP BY 1 ORDER BY requests DESC LIMIT 50"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "table",
+      "title": "The last 200",
+      "datasource": {
+        "type": "mysql",
+        "uid": "lines"
+      },
+      "gridPos": {
+        "h": 20,
+        "w": 24,
+        "x": 0,
+        "y": 8
+      },
+      "options": {
+        "cellHeight": "sm",
+        "showHeader": true
+      },
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "none"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "time"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 220
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "service"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 140
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "status"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 70
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "path"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 320
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "line"
+            },
+            "properties": [
+              {
+                "id": "custom.inspect",
+                "value": true
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "trace"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 110
+              },
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Trace",
+                    "targetBlank": true,
+                    "url": "/explore?schemaVersion=1&orgId=1&panes=%7B%22t%22:%7B%22datasource%22:%22tempo%22,%22queries%22:%5B%7B%22refId%22:%22A%22,%22datasource%22:%7B%22type%22:%22tempo%22,%22uid%22:%22tempo%22%7D,%22queryType%22:%22traceql%22,%22query%22:%22${__value.raw}%22%7D%5D,%22range%22:%7B%22from%22:%22${__from}%22,%22to%22:%22${__to}%22%7D%7D%7D"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "mysql",
+            "uid": "lines"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT time, service, line.status::String AS status, line.path::String AS path, line.trace_id::String AS trace, toString(line) AS line FROM lines.lines WHERE $__timeFilter(time) AND (${namespace:sqlstring} = '' OR namespace IN (${namespace:sqlstring})) AND (${service:sqlstring} = '' OR service IN (${service:sqlstring})) AND (${value:sqlstring} = '' OR line.${field:raw}::String = ${value:sqlstring}) AND (${value2:sqlstring} = '' OR line.${field2:raw}::String = ${value2:sqlstring}) ORDER BY lines.time DESC LIMIT 200"
+        }
+      ]
+    }
+  ]
+}

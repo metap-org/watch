@@ -1,0 +1,42 @@
+rule_files: [alerts.yml]
+evaluation_interval: 1m
+tests:
+  - name: ClickHouse refuses lines
+    interval: 1m
+    input_series:
+      - { series: 'otelcol_exporter_send_failed_log_records_total{instance="alloy-a"}', values: '0x5 0+100x40' }
+    alert_rule_test:
+      - { eval_time: 5m, alertname: LinesLost, exp_alerts: [] }
+      - eval_time: 30m
+        alertname: LinesLost
+        exp_alerts:
+          - exp_labels: { severity: warning }
+            exp_annotations: { summary: 'ClickHouse refused 1.5k lines of requests in 15 minutes, and they are lost.' }
+
+  - name: ClickHouse is away, seen from one node with many lines and one with few
+    interval: 1m
+    input_series:
+      - { series: 'otelcol_exporter_queue_size{instance="alloy-a",data_type="logs"}', values: '0x5 50000x30' }
+      - { series: 'otelcol_exporter_queue_capacity{instance="alloy-a",data_type="logs"}', values: '50000x35' }
+      - { series: 'otelcol_exporter_queue_size{instance="alloy-b",data_type="logs"}', values: '0x5 900x30' }
+      - { series: 'otelcol_exporter_queue_capacity{instance="alloy-b",data_type="logs"}', values: '50000x35' }
+    alert_rule_test:
+      - { eval_time: 8m, alertname: LinesWait, exp_alerts: [] }
+      - eval_time: 15m
+        alertname: LinesWait
+        exp_alerts:
+          - exp_labels: { severity: warning, instance: alloy-a }
+            exp_annotations: { summary: 'Lines of requests wait on alloy-a, as ClickHouse is away or too slow. After a while they are lost.' }
+
+  - name: the S3 is away, and a ClickHouse of a product has its own trouble
+    interval: 1m
+    input_series:
+      - { series: 'ClickHouseProfileEvents_S3WriteRequestsErrors{namespace="monitoring",instance="clickhouse-0"}', values: '0x5 0+3x90' }
+      - { series: 'ClickHouseProfileEvents_S3WriteRequestsErrors{namespace="shop",instance="ch"}', values: '0+3x90' }
+    alert_rule_test:
+      - { eval_time: 20m, alertname: LinesOnlyHere, exp_alerts: [] }
+      - eval_time: 60m
+        alertname: LinesOnlyHere
+        exp_alerts:
+          - exp_labels: { severity: warning, instance: clickhouse-0 }
+            exp_annotations: { summary: 'clickhouse-0 cannot move the lines of requests to the S3.' }

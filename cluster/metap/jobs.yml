@@ -1,0 +1,14 @@
+# Programs that are built on metap. The port with the name metrics is their INTERNAL_PORT.
+scrape_configs:
+  - job_name: metap
+    kubernetes_sd_configs:
+      - { role: pod, selectors: [{ role: pod, label: watch=metap }] }
+    relabel_configs:
+      - { source_labels: [__meta_kubernetes_pod_container_port_name], regex: metrics, action: keep }
+      # A pod that ended is not down.
+      - { source_labels: [__meta_kubernetes_pod_phase], regex: Succeeded|Failed, action: drop }
+      - { source_labels: [__meta_kubernetes_namespace], target_label: namespace }
+      # The label app says who it is, for the measures as for the lines.
+      - { source_labels: [__meta_kubernetes_pod_label_app], target_label: service }
+      - { source_labels: [__meta_kubernetes_pod_label_cell], target_label: cell }
+      - { source_labels: [__meta_kubernetes_pod_name], target_label: instance }

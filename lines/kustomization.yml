@@ -1,0 +1,32 @@
+# ClickHouse for lines that tell all about one request: every field can be searched and counted, over months. A component, for a
+# product with so many requests that Loki is too slow. ../docs/lines.md says when that is, and what it costs.
+#
+#   kubectl create secret generic lines -n monitoring --from-literal=WRITE_PASSWORD="$(openssl rand -hex 24)" --from-literal=READ_PASSWORD="$(openssl rand -hex 24)"
+#
+# Then name it in the `components` of the kustomization.yml that is applied, and give the pods of the product the label `lines: wide`.
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+resources: [clickhouse.yml]
+configMapGenerator:
+  - name: lines
+    namespace: monitoring
+    files: [clickhouse.xml, tables.xml, users.xml]
+  # For an S3 outside: its address with https:// and its bucket, which may be shared as `lines/` is a folder of it.
+  - { name: cold, namespace: monitoring, behavior: merge, literals: [LINES_BUCKET=lines, 'LINES_URL=http://cold:8333/lines/'] }
+  - { name: alloy, namespace: monitoring, behavior: merge, files: [where.alloy] }
+  - { name: prometheus, namespace: monitoring, behavior: merge, files: [lines-alerts.yml=alerts.yml] }
+  - { name: dashboards, namespace: monitoring, behavior: merge, files: [lines.json=dashboard.json] }
+  - { name: grafana, namespace: monitoring, behavior: merge, files: [lines-source.yml=grafana-source.yml] }
+patches:
+  - path: patches.yml
+  - target: { kind: Deployment, name: grafana }
+    patch: |
+      - { op: test, path: /spec/template/spec/containers/0/name, value: grafana }
+      - op: add
+        path: /spec/template/spec/containers/0/volumeMounts/-
+        value: { name: config, mountPath: /etc/grafana/provisioning/datasources/lines.yml, subPath: lines-source.yml }
+  # One more that the storage lets in.
+  - target: { kind: NetworkPolicy, name: cold }
+    patch: |
+      - { op: test, path: /spec/ingress/0/ports/0/port, value: 8333 }
+      - { op: add, path: /spec/ingress/0/from/-, value: { podSelector: { matchLabels: { app: clickhouse } } } }

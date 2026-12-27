@@ -1,0 +1,95 @@
+// Instead of the file of this name in ../cluster. A line that tells all about one request goes to ClickHouse, when its pod has the
+// label `lines: wide`. All others go to Loki.
+loki.process "where" {
+	forward_to = [loki.write.loki.receiver]
+
+	stage.match {
+		selector = `{lines="wide"} |~ "^\\s*\\{" |= "\"path\":" |= "\"status\":"`
+		action   = "drop"
+	}
+
+	stage.label_drop {
+		values = ["lines"]
+	}
+}
+
+// The files of those pods are read a second time here. So they wait for ClickHouse alone, and the lines for Loki do not.
+discovery.relabel "wide" {
+	targets = local.file_match.pods.targets
+
+	rule {
+		source_labels = ["lines"]
+		regex         = "wide"
+		action        = "keep"
+	}
+}
+
+loki.source.file "wide" {
+	targets    = discovery.relabel.wide.output
+	forward_to = [loki.process.wide.receiver]
+}
+
+loki.process "wide" {
+	forward_to = [otelcol.receiver.loki.wide.receiver]
+
+	stage.cri { }
+
+	stage.match {
+		selector = `{lines="wide"} !~ "^\\s*\\{"`
+		action   = "drop"
+	}
+
+	stage.match {
+		selector = `{lines="wide"} != "\"path\":"`
+		action   = "drop"
+	}
+
+	stage.match {
+		selector = `{lines="wide"} != "\"status\":"`
+		action   = "drop"
+	}
+}
+
+otelcol.receiver.loki "wide" {
+	output {
+		logs = [otelcol.exporter.otlphttp.clickhouse.input]
+	}
+}
+
+otelcol.auth.headers "clickhouse" {
+	header {
+		key   = "X-ClickHouse-User"
+		value = "alloy"
+	}
+
+	header {
+		key   = "X-ClickHouse-Key"
+		value = sys.env("WRITE_PASSWORD")
+	}
+}
+
+otelcol.exporter.otlphttp "clickhouse" {
+	encoding = "json"
+
+	client {
+		endpoint = sys.env("LINES")
+		auth     = otelcol.auth.headers.clickhouse.handler
+	}
+	// When it is full nothing more is read, and the lines wait in the files of the node.
+	sending_queue {
+		queue_size        = 50000
+		sizer             = "items"
+		block_on_overflow = true
+
+		batch {
+			flush_timeout = "2s"
+			min_size      = 5000
+			max_size      = 10000
+			sizer         = "items"
+		}
+	}
+	// Without an end.
+	retry_on_failure {
+		max_elapsed_time = "0s"
+	}
+}

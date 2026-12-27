@@ -1,0 +1,12 @@
+# What a good answer is. targets.yml names one of these for each address.
+#
+# Better than a page is an address that only answers well when the program behind it and its database do. A product has such
+# checks in a folder of its own, with these two files, and CHECKS names that folder.
+modules:
+  page:
+    prober: http
+    timeout: 10s
+    http:
+      headers: { Accept: text/html }
+      valid_status_codes: [200]
+      preferred_ip_protocol: ip4

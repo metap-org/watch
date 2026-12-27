@@ -1,0 +1,8 @@
+// Where a line goes when alloy.alloy has read it: to Loki. ../lines has another file of this name, which sends some to ClickHouse.
+loki.process "where" {
+	forward_to = [loki.write.loki.receiver]
+
+	stage.label_drop {
+		values = ["lines"]
+	}
+}

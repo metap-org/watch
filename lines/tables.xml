@@ -1,0 +1,52 @@
+<!-- Runs at each start, before anybody can connect. -->
+<clickhouse>
+    <startup_scripts>
+        <throw_on_error>true</throw_on_error>
+        <scripts><query>CREATE DATABASE IF NOT EXISTS lines</query></scripts>
+        <!-- The name of its folder in the S3 is this UUID, so a server with an empty disk finds the lines that are there.
+             ATTACH and not CREATE, which refuses a folder that has something in it. -->
+        <scripts>
+            <condition>SELECT count() = 0 FROM system.tables WHERE database = 'lines' AND name = 'lines'</condition>
+            <query>
+                ATTACH TABLE lines.lines UUID '6e0c2b0e-4d0c-4c36-9a55-1f1c1e5a7b10'
+                (
+                    time DateTime64(3, 'UTC') CODEC(Delta, ZSTD),
+                    namespace LowCardinality(String),
+                    cell LowCardinality(String),
+                    service LowCardinality(String),
+                    pod LowCardinality(String),
+                    line JSON CODEC(ZSTD)
+                )
+                ENGINE = MergeTree
+                PARTITION BY toDate(time)
+                ORDER BY (service, time)
+                TTL toDateTime(time) + INTERVAL 7 DAY TO VOLUME 'cold', toDateTime(time) + INTERVAL 187 DAY
+                SETTINGS storage_policy = 'hot_cold', ttl_only_drop_parts = 1
+            </query>
+        </scripts>
+        <scripts><query>CREATE TABLE IF NOT EXISTS lines.incoming (raw String) ENGINE = Null</query></scripts>
+        <!-- One request has many lines: {resourceLogs: [{scopeLogs: [{logRecords: [{timeUnixNano, body, attributes}]}]}]}.
+             The attributes are the labels that Alloy gave. What is no JSON is kept as {"line": ...}. -->
+        <scripts>
+            <query>
+                CREATE MATERIALIZED VIEW IF NOT EXISTS lines.unpack TO lines.lines DEFINER = default SQL SECURITY DEFINER AS
+                WITH
+                    arrayJoin(JSONExtract(raw, 'resourceLogs', 'Array(Tuple(scopeLogs Array(Tuple(logRecords Array(Tuple(
+                        timeUnixNano String, body Tuple(stringValue String),
+                        attributes Array(Tuple(key String, value Tuple(stringValue String)))))))))')) AS resource,
+                    arrayJoin(resource.scopeLogs) AS scope,
+                    arrayJoin(scope.logRecords) AS record,
+                    mapFromArrays(record.attributes.key, record.attributes.value.stringValue) AS labels,
+                    record.body.stringValue AS text
+                SELECT
+                    fromUnixTimestamp64Nano(toInt64OrZero(record.timeUnixNano)) AS time,
+                    labels['namespace'] AS namespace,
+                    labels['cell'] AS cell,
+                    labels['service'] AS service,
+                    labels['pod'] AS pod,
+                    if(isValidJSON(text) AND startsWith(trimLeft(text), '{'), text, toJSONString(map('line', text)))::JSON AS line
+                FROM lines.incoming
+            </query>
+        </scripts>
+    </startup_scripts>
+</clickhouse>

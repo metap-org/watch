@@ -1,0 +1,5 @@
+# Only for `make check`: all that there is, together.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources: [../../three-nodes]
+components: [../../lines]

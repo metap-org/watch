@@ -1,0 +1,64 @@
+<!-- The ClickHouse of the wide lines. In config.d, and its users in users.d. -->
+<clickhouse>
+    <logger><level>warning</level><console>1</console><log remove="1"/><errorlog remove="1"/></logger>
+    <!-- What it writes down about itself would be more than the lines of a quiet day. -->
+    <asynchronous_metric_log remove="1"/>
+    <background_schedule_pool_log remove="1"/>
+    <error_log remove="1"/>
+    <latency_log remove="1"/>
+    <metric_log remove="1"/>
+    <part_log remove="1"/>
+    <processors_profile_log remove="1"/>
+    <query_metric_log remove="1"/>
+    <query_thread_log remove="1"/>
+    <query_views_log remove="1"/>
+    <session_log remove="1"/>
+    <text_log remove="1"/>
+    <trace_log remove="1"/>
+    <!-- Who asked for what, and how long it took. -->
+    <query_log><ttl>event_date + INTERVAL 7 DAY DELETE</ttl></query_log>
+
+    <prometheus><endpoint>/metrics</endpoint><port>9363</port></prometheus>
+    <mysql_port>9004</mysql_port>
+    <postgresql_port remove="1"/>
+    <mark_cache_size>268435456</mark_cache_size>
+
+    <storage_configuration>
+        <disks>
+            <!-- Each folder in the S3 says by itself what it is. So all lines there are found again when this server and its
+                 disk are gone. In return the columns of a table cannot be changed, see lines.sql. -->
+            <cold>
+                <type>object_storage</type>
+                <object_storage_type>s3</object_storage_type>
+                <metadata_type>plain_rewritable</metadata_type>
+                <endpoint from_env="LINES_URL"/>
+                <region from_env="S3_REGION"/>
+                <access_key_id from_env="S3_ACCESS_KEY"/>
+                <secret_access_key from_env="S3_SECRET_KEY"/>
+            </cold>
+        </disks>
+        <policies>
+            <hot_cold>
+                <volumes>
+                    <hot><disk>default</disk></hot>
+                    <cold><disk>cold</disk><prefer_not_to_merge>true</prefer_not_to_merge></cold>
+                </volumes>
+                <!-- With less than a tenth of the disk free, the oldest lines go to the S3 sooner. -->
+                <move_factor>0.1</move_factor>
+            </hot_cold>
+        </policies>
+    </storage_configuration>
+
+    <!-- Alloy sends the lines as OTLP in JSON, and this is where it sends them. -->
+    <http_handlers>
+        <rule>
+            <url>/v1/logs</url>
+            <methods>POST</methods>
+            <handler>
+                <type>predefined_query_handler</type>
+                <query>INSERT INTO lines.incoming FORMAT JSONAsString</query>
+            </handler>
+        </rule>
+        <defaults/>
+    </http_handlers>
+</clickhouse>

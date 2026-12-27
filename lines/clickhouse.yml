@@ -1,0 +1,63 @@
+# The wide lines: the last 7 days on its disk, those before in the S3 of the watching.
+#
+# It is one, so its disk is the only place of the last 7 days. Those in the S3 are found again by a new one with an empty disk.
+apiVersion: apps/v1
+kind: StatefulSet
+metadata: { name: clickhouse, namespace: monitoring }
+spec:
+  serviceName: clickhouse
+  selector: { matchLabels: { app: clickhouse } }
+  template:
+    metadata: { labels: { app: clickhouse, watch: clickhouse } }
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext: { runAsUser: 101, runAsGroup: 101, runAsNonRoot: true, fsGroup: 101 }
+      terminationGracePeriodSeconds: 60
+      containers:
+        - name: clickhouse
+          image: clickhouse/clickhouse-server:25.8
+          env: [{ name: CLICKHOUSE_SKIP_USER_SETUP, value: '1' }]
+          # The S3 and its key, and the two passwords.
+          envFrom: [{ configMapRef: { name: cold } }, { secretRef: { name: cold } }, { secretRef: { name: lines } }]
+          ports: [{ name: http, containerPort: 8123 }, { name: mysql, containerPort: 9004 }, { name: metrics, containerPort: 9363 }]
+          readinessProbe: { httpGet: { path: /ping, port: http } }
+          livenessProbe: { httpGet: { path: /ping, port: http }, initialDelaySeconds: 120, periodSeconds: 30, failureThreshold: 10 }
+          # It takes 90 % of the limit at most, and refuses a search that needs more.
+          resources: { requests: { cpu: 250m, memory: 1Gi }, limits: { memory: 4Gi } }
+          securityContext: { readOnlyRootFilesystem: true, allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }
+          volumeMounts:
+            - { name: data, mountPath: /var/lib/clickhouse }
+            - { name: config, mountPath: /etc/clickhouse-server/config.d/lines.xml, subPath: clickhouse.xml }
+            - { name: config, mountPath: /etc/clickhouse-server/config.d/tables.xml, subPath: tables.xml }
+            - { name: config, mountPath: /etc/clickhouse-server/users.d/lines.xml, subPath: users.xml }
+            - { name: tmp, mountPath: /tmp }
+            - { name: tmp, mountPath: /var/log/clickhouse-server }
+      volumes:
+        - { name: config, configMap: { name: lines } }
+        - { name: tmp, emptyDir: {} }
+  volumeClaimTemplates:
+    - metadata: { name: data }
+      spec: { accessModes: [ReadWriteOnce], resources: { requests: { storage: 50Gi } } }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: clickhouse, namespace: monitoring }
+spec:
+  selector: { app: clickhouse }
+  ports: [{ name: http, port: 8123 }, { name: mysql, port: 9004 }]
+---
+# People look at the lines in Grafana. They have addresses of visitors.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: clickhouse, namespace: monitoring }
+spec:
+  podSelector: { matchLabels: { app: clickhouse } }
+  policyTypes: [Ingress]
+  ingress:
+    - ports: [{ port: 8123 }]
+      from: [{ podSelector: { matchLabels: { app: alloy } } }]
+    - ports: [{ port: 9004 }]
+      from: [{ podSelector: { matchLabels: { app: grafana } } }]
+    - ports: [{ port: 9363 }]
+      from: [{ podSelector: { matchLabels: { app: prometheus } } }]

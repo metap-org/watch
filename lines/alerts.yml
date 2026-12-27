@@ -1,0 +1,26 @@
+# alerts_test.yml checks these: `make check`.
+groups:
+  - name: lines
+    rules:
+      # It is told again and again, so it is an answer that says no: a wrong password, a full disk or too little memory.
+      - alert: LinesLost
+        expr: sum(increase(otelcol_exporter_send_failed_log_records_total[15m])) > 100
+        for: 5m
+        labels: { severity: warning }
+        annotations: { summary: 'ClickHouse refused {{ $value | humanize }} lines of requests in 15 minutes, and they are lost.' }
+
+      # The lines wait in the files of the nodes, which hold some 50 MB for each container.
+      - alert: LinesWait
+        expr: max by (instance) (otelcol_exporter_queue_size{data_type="logs"} / otelcol_exporter_queue_capacity{data_type="logs"}) > 0.8
+        for: 5m
+        labels: { severity: warning }
+        annotations: { summary: 'Lines of requests wait on {{ $labels.instance }}, as ClickHouse is away or too slow. After a while they are lost.' }
+
+      # Then its own disk fills up, which DiskFills tells too. Those that are there already are then missing in a search.
+      - alert: LinesOnlyHere
+        expr: |
+          sum by (instance) (increase(ClickHouseProfileEvents_S3WriteRequestsErrors{namespace="monitoring"}[15m])
+            or increase(ClickHouseProfileEvents_DiskS3WriteRequestsErrors{namespace="monitoring"}[15m])) > 0
+        for: 30m
+        labels: { severity: warning }
+        annotations: { summary: '{{ $labels.instance }} cannot move the lines of requests to the S3.' }

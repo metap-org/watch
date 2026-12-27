@@ -1,0 +1,23 @@
+apiVersion: apps/v1
+kind: DaemonSet
+metadata: { name: alloy, namespace: monitoring }
+spec:
+  template:
+    spec:
+      containers:
+        - name: alloy
+          env:
+            - { name: LINES, value: 'http://clickhouse:8123' }
+            - { name: WRITE_PASSWORD, valueFrom: { secretKeyRef: { name: lines, key: WRITE_PASSWORD } } }
+          # It has up to 50,000 lines in memory while ClickHouse is away.
+          resources: { limits: { memory: 1Gi } }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: grafana, namespace: monitoring }
+spec:
+  template:
+    spec:
+      containers:
+        - name: grafana
+          env: [{ name: READ_PASSWORD, valueFrom: { secretKeyRef: { name: lines, key: READ_PASSWORD } } }]

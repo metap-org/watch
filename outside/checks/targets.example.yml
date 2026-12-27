@@ -1,0 +1,3 @@
+# Copy to targets.yml, which is not for git.
+- labels: { check: page }
+  targets: ['https://CHANGE-ME.example.com/']
