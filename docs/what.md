@@ -104,6 +104,21 @@ This brings back what Kubernetes knows, and not the volumes. For a copy on the d
 `DnsAlone`, `DnsFails`, `EtcdFull`, `EtcdChangesLeader`, `EtcdCopyOld`, `ClusterApiFails`, `NetworkFails`, `NodeShortOf` and `ClockWrong` have tests of their rules, or only a
 look at their measures, but were not caused.
 
+## Machines outside
+
+What runs on a machine that is no node of the cluster, such as a RabbitMQ on a virtual machine, is named in a `*-machines.yml` that the
+product puts into the ConfigMap `prometheus`, as it does with its alerts. [The example](../checks/all/machines.example.yml) has one of each kind.
+
+| `watch` | What answers there |
+|---|---|
+| `machine` | node-exporter, started with `--collector.systemd` so that `UnitFailed` works, port 9100 |
+| `postgres`, `pgbouncer`, `rabbitmq`, `clickhouse`, `valkey`, `kafka`, `seaweedfs` | the same as in a pod |
+| `metap` | the port for measures of a program on metap, which also needs `service: <its name>` |
+
+- Each needs `namespace`, which the alerts and dashboards show, and `node`, the name of the machine. `MachineAway` then keeps the other alerts about it quiet.
+- The machine must let the nodes of the cluster in at these ports, and nobody else: the measures have no login.
+- Its logs do not come here yet.
+
 ## Logs
 
 The dashboard "Logs" has the lines of all programs and of what they run on, for 90 days. It filters by environment, cell, program, level and text.
@@ -277,6 +292,9 @@ each channel the job failed and named it. It also failed when the two Alertmanag
 | `RabbitPeersAway` | the network between its servers, or one is away |
 | `ClickHouseManyParts`, `ClickHouseRefusesWrites` | write seldom and many rows at once, or turn on `async_insert`. A finer partition than a day makes it worse |
 | `ClickHouseWritesFail` | `system.query_log`, `type != 'QueryFinish'` |
+| `MachineAway` | the machine, then the network and firewall between it and the cluster |
+| `MachineOutOfMemory` | `systemctl status` and `ps aux --sort=-rss` there |
+| `UnitFailed` | `journalctl -u <the program>` on that machine |
 | `ClickHouseReadOnly`, `ClickHouseReplicaBehind` | whether Keeper answers, then `system.replicas` |
 | `KafkaCopiesMissing`, `KafkaReaderBehind` | a broker is away, or the worker is too slow or down |
 | `LogsLost` | see whether Loki runs and has room. Else the dashboard "Logs" shows which program writes so much |

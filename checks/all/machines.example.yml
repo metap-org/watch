@@ -1,0 +1,11 @@
+# Machines outside of the cluster, as a product names them. See "Machines outside" in ../../docs/what.md.
+# Its disks, memory, clock and programs, from node-exporter.
+- labels: { watch: machine, namespace: waap, node: data-1 }
+  targets: ['10.0.0.11:9100']
+- labels: { watch: rabbitmq, namespace: waap, node: data-1 }
+  targets: ['10.0.0.11:15692']
+- labels: { watch: clickhouse, namespace: waap, node: ch-1 }
+  targets: ['10.0.0.12:9363']
+# A program on metap also needs a name.
+- labels: { watch: metap, namespace: waap, node: edge-1, service: waf-edge }
+  targets: ['10.0.0.13:4000']

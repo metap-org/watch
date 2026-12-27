@@ -10,6 +10,23 @@ groups:
         labels: { severity: warning }
         annotations: { summary: 'The node {{ $labels.node }} is away.' }
 
+      # A machine outside of the cluster has nobody who starts its programs elsewhere, as Kubernetes does for a node.
+      - alert: MachineAway
+        expr: up{job="nodes",outside="yes"} == 0
+        for: 2m
+        labels: { severity: critical }
+        annotations: { summary: 'The machine {{ $labels.node }} does not answer.' }
+      - alert: MachineOutOfMemory
+        expr: node_memory_MemAvailable_bytes{outside="yes"} / node_memory_MemTotal_bytes{outside="yes"} < 0.05
+        for: 5m
+        labels: { severity: warning }
+        annotations: { summary: 'The machine {{ $labels.node }} has only {{ $value | humanizePercentage }} of its memory left.' }
+      - alert: UnitFailed
+        expr: max by (namespace, node, name) (node_systemd_unit_state{state="failed",outside="yes"}) == 1
+        for: 2m
+        labels: { severity: critical }
+        annotations: { summary: 'The program {{ $labels.name }} on {{ $labels.node }} failed, and systemd does not start it again.' }
+
       # A node shows a disk once for each place where it is, so they are taken by device. A volume of local-path is a folder on
       # the disk of a node and has its numbers. alertmanager.yml leaves it out when the disk is told.
       - alert: DiskFills

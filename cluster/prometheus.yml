@@ -8,6 +8,7 @@ rule_files: [/etc/prometheus/infrastructure.yml, /etc/prometheus/*-alerts.yml]
 # A folder for each technology. Its jobs.yml finds the pods with the label `watch: <technology>` and a port with the name
 # metrics, in all namespaces. So a new product needs only these two,
 # and `watch: metap` finds the programs that are built on metap.
+# What runs on a machine outside of the cluster is in a *-machines.yml of the product, see "Machines outside" in ../docs/what.md.
 scrape_config_files: [/etc/prometheus/*-jobs.yml]
 alerting:
   alert_relabel_configs: [{ regex: replica, action: labeldrop }]
@@ -41,9 +42,13 @@ scrape_configs:
   # Disks, memory and CPU of the nodes.
   - job_name: nodes
     kubernetes_sd_configs: [{ role: pod, selectors: [{ role: pod, label: app=node-exporter }] }]
+    file_sd_configs: [{ files: [/etc/prometheus/*-machines.yml] }]
     relabel_configs:
-      - { source_labels: [__meta_kubernetes_pod_node_name], target_label: node }
-      - { source_labels: [__meta_kubernetes_pod_name], target_label: instance }
+      - { source_labels: [__meta_kubernetes_pod_name, watch], regex: '.+;|;machine', action: keep }
+      - { source_labels: [watch], regex: machine, target_label: outside, replacement: 'yes' }
+      - { source_labels: [__meta_kubernetes_pod_node_name], regex: (.+), target_label: node }
+      - { source_labels: [__meta_kubernetes_pod_name], regex: (.+), target_label: instance }
+      - { regex: watch, action: labeldrop }
   # Which pods run and which do not. It says itself which namespace and pod a line is about.
   - job_name: kubernetes
     honor_labels: true
