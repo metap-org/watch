@@ -3,11 +3,14 @@ scrape_configs:
   - job_name: valkey
     kubernetes_sd_configs:
       - { role: pod, selectors: [{ role: pod, label: watch=valkey }] }
+    file_sd_configs: [{ files: [/etc/prometheus/*-machines.yml] }]
     relabel_configs:
-      - { source_labels: [__meta_kubernetes_pod_container_port_name], regex: metrics, action: keep }
+      # A pod by its port, and a machine by its label.
+      - { source_labels: [__meta_kubernetes_pod_container_port_name, watch], regex: '(metrics);|;valkey', action: keep }
       - { source_labels: [__meta_kubernetes_pod_phase], regex: Succeeded|Failed, action: drop }
-      - { source_labels: [__meta_kubernetes_namespace], target_label: namespace }
-      - { source_labels: [__meta_kubernetes_pod_label_cell], target_label: cell }
-      - { source_labels: [__meta_kubernetes_pod_name], target_label: instance }
+      - { source_labels: [__meta_kubernetes_namespace], regex: (.+), target_label: namespace }
+      - { source_labels: [__meta_kubernetes_pod_label_cell], regex: (.+), target_label: cell }
+      - { source_labels: [__meta_kubernetes_pod_name], regex: (.+), target_label: instance }
+      - { regex: watch, action: labeldrop }
     metric_relabel_configs:
       - { source_labels: [__name__], regex: redis_(up|memory_.+|keyspace_.+|evicted_keys_total|commands_processed_total), action: keep }

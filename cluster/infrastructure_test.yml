@@ -193,3 +193,32 @@ tests:
         exp_alerts:
           - exp_labels: { severity: warning, node: b }
             exp_annotations: { summary: 'The clock of b is not set by a time server.' }
+
+  - name: machines outside of the cluster, and a node whose exporter is away
+    interval: 1m
+    input_series:
+      - { series: 'up{job="nodes",outside="yes",namespace="waap",node="data-1",instance="10.0.0.1:9100"}', values: '1x5 0x40' }
+      - { series: 'up{job="nodes",node="k1",instance="node-exporter-x"}', values: '0x45' }
+      - { series: 'node_memory_MemAvailable_bytes{outside="yes",node="ch-1"}', values: '3x45' }
+      - { series: 'node_memory_MemTotal_bytes{outside="yes",node="ch-1"}', values: '100x45' }
+      - { series: 'node_memory_MemAvailable_bytes{node="k1"}', values: '3x45' }
+      - { series: 'node_memory_MemTotal_bytes{node="k1"}', values: '100x45' }
+      - { series: 'node_systemd_unit_state{outside="yes",namespace="waap",node="ch-1",name="waap-edge.service",state="failed"}', values: '0x5 1x40' }
+      - { series: 'node_systemd_unit_state{outside="yes",namespace="waap",node="ch-1",name="ssh.service",state="failed"}', values: '0x45' }
+    alert_rule_test:
+      - { eval_time: 6m, alertname: MachineAway, exp_alerts: [] }
+      - eval_time: 10m
+        alertname: MachineAway
+        exp_alerts:
+          - exp_labels: { severity: critical, job: nodes, outside: 'yes', namespace: waap, node: data-1, instance: '10.0.0.1:9100' }
+            exp_annotations: { summary: 'The machine data-1 does not answer.' }
+      - eval_time: 10m
+        alertname: MachineOutOfMemory
+        exp_alerts:
+          - exp_labels: { severity: warning, outside: 'yes', node: ch-1 }
+            exp_annotations: { summary: 'The machine ch-1 has only 3% of its memory left.' }
+      - eval_time: 10m
+        alertname: UnitFailed
+        exp_alerts:
+          - exp_labels: { severity: critical, namespace: waap, node: ch-1, name: waap-edge.service }
+            exp_annotations: { summary: 'The program waap-edge.service on ch-1 failed, and systemd does not start it again.' }

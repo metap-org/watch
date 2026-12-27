@@ -35,6 +35,8 @@ spec: { containers: [{ ports: [{ name: metrics, containerPort: 4000 }] }] }
 
 A network policy must let the namespace `monitoring` in.
 
+What is on a machine outside of the cluster is named in a file, see [Machines outside](docs/what.md#machines-outside).
+
 Its own rules and dashboards are a kustomize component in the repository of the product. The names of the files say what they are: `*-alerts.yml`, `*-jobs.yml`, `*.json`.
 
 ```yaml

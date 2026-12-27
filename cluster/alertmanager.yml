@@ -52,7 +52,7 @@ inhibit_rules:
     target_matchers: [alertname="PodRestarts"]
     equal: [namespace, pod, container]
   # A node that is away takes its parts with it. That etcd has one less is told all the same.
-  - source_matchers: [alertname="NodeAway"]
+  - source_matchers: [alertname=~"NodeAway|MachineAway"]
     target_matchers: [alertname="MeasuresMissing"]
     equal: [node]
   - source_matchers: [alertname=~"EtcdStopped|EtcdMemberAway"]
