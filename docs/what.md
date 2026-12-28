@@ -259,6 +259,8 @@ each channel the job failed and named it. It also failed when the two Alertmanag
 | `PromiseBreaks`, `PromiseSlips` | a promise of the product, see its own documents. Look for what fails with the dashboard "Logs" and the traces, as for `RequestsFail` |
 | `SmsFails` | the log of the service has the answer of the provider: no money left, a login that ended, or it is away |
 | `SmsLimit` | look in `meta_sms` who sends so many. Somebody abuses a page, or its limits are too low by now |
+| `MailFails` | mails to people outside, not those about accounts. The log of the service has the answer of the mail server: it is away, a login that ended, or it refuses the sender |
+| `MailLimit` | look in `meta_mail` who sends so many. A store sells more than `MAIL_PER_TENANT` allows, or somebody abuses a page |
 | `ServiceDown`, `CopyDown` | look why the pods do not run |
 | `DependencyDown` | bring back what `name` says. All goes on by itself after that |
 | `RequestsFail`, `RequestsSlow` | look for "internal error" and "slow query" in the log of the service |
