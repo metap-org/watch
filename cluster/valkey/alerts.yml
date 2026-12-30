@@ -1,0 +1,45 @@
+# Those with a `cluster` are three machines with Sentinel, as ../../../ground makes them. That label is in the file with the machines.
+groups:
+  - name: valkey
+    rules:
+      # Where it may throw old keys away it is always full, and that is well.
+      - alert: ValkeyFull
+        expr: |
+          redis_memory_used_bytes / (redis_memory_max_bytes > 0) > 0.9
+            and on (namespace, instance) redis_instance_info{maxmemory_policy="noeviction"}
+        for: 5m
+        labels: { severity: critical }
+        annotations: { summary: 'Valkey {{ $labels.instance }} uses {{ $value | humanizePercentage }} of its memory. At 100% it takes no writes.' }
+
+      - alert: ValkeyDiskFails
+        expr: redis_aof_last_write_status == 0
+        for: 1m
+        labels: { severity: critical }
+        annotations: { summary: 'Valkey {{ $labels.instance }} cannot write to its disk, and takes no writes.' }
+
+      - alert: ValkeyNoPrimary
+        expr: |
+          group by (namespace, cluster) (up{job="valkey",cluster!=""})
+            unless on (namespace, cluster) (redis_instance_info{role="master"} and on (namespace, instance) redis_up == 1)
+        for: 1m
+        labels: { severity: critical }
+        annotations: { summary: 'No machine of {{ $labels.cluster }} takes writes.' }
+
+      # It takes no writes then, or they would be lost when it dies too (valkey_min_replicas).
+      - alert: ValkeyPrimaryAlone
+        expr: redis_connected_slaves{cluster!=""} == 0 and on (namespace, instance) redis_instance_info{role="master"}
+        for: 2m
+        labels: { severity: critical }
+        annotations: { summary: 'No replica follows the primary of {{ $labels.cluster }}, {{ $labels.instance }}, so it takes no writes.' }
+
+      - alert: ValkeyMachineAway
+        expr: up{job="valkey",cluster!=""} == 0 or on (namespace, instance) redis_up{cluster!=""} == 0
+        for: 5m
+        labels: { severity: warning }
+        annotations: { summary: 'Valkey on {{ $labels.instance }} does not run. With three machines, the next one that goes can stop all writes.' }
+
+      - alert: ValkeyReplicaAlone
+        expr: redis_master_link_up == 0
+        for: 5m
+        labels: { severity: warning }
+        annotations: { summary: 'The replica {{ $labels.instance }} does not follow the primary, so it has old data and cannot take over.' }

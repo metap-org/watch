@@ -45,6 +45,7 @@ configMapGenerator:
       - seaweedfs-jobs.yml=seaweedfs/jobs.yml
       - thanos-jobs.yml=thanos/jobs.yml
       - thanos-alerts.yml=thanos/alerts.yml
+      - valkey-alerts.yml=valkey/alerts.yml
       - valkey-jobs.yml=valkey/jobs.yml
   - name: dashboards
     files:

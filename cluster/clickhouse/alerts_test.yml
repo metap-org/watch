@@ -31,6 +31,26 @@ tests:
           - exp_labels: { severity: warning, instance: b }
             exp_annotations: { summary: '10% of the writes to b fail.' }
 
+  - name: one Keeper is away, one follows nobody, and one leads
+    interval: 1m
+    input_series:
+      - { series: 'up{job="clickhouse",instance="a:9364"}', values: '0x20' }
+      - { series: 'up{job="clickhouse",instance="b:9364"}', values: '1x20' }
+      - { series: 'up{job="clickhouse",instance="c:9364"}', values: '1x20' }
+      - { series: 'up{job="clickhouse",instance="c:9363"}', values: '0x20' }
+      - { series: 'ClickHouseAsyncMetrics_KeeperIsLeader{instance="b:9364"}', values: '0x20' }
+      - { series: 'ClickHouseAsyncMetrics_KeeperIsFollower{instance="b:9364"}', values: '0x20' }
+      - { series: 'ClickHouseAsyncMetrics_KeeperIsLeader{instance="c:9364"}', values: '1x20' }
+      - { series: 'ClickHouseAsyncMetrics_KeeperIsFollower{instance="c:9364"}', values: '0x20' }
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: ClickHouseKeeperAway
+        exp_alerts:
+          - exp_labels: { severity: warning, job: clickhouse, instance: 'a:9364' }
+            exp_annotations: { summary: 'Keeper on a:9364 is away. Without two of three no table takes writes.' }
+          - exp_labels: { severity: warning, instance: 'b:9364' }
+            exp_annotations: { summary: 'Keeper on b:9364 is away. Without two of three no table takes writes.' }
+
   - name: a replica that takes no writes, and one that is behind
     interval: 1m
     input_series:

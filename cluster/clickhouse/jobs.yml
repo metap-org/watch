@@ -15,5 +15,5 @@ scrape_configs:
       - { regex: watch, action: labeldrop }
     metric_relabel_configs:
       - source_labels: [__name__]
-        regex: ClickHouse(Metrics_(Query|MemoryTracking|ReadonlyReplica|BackgroundMergesAndMutationsPool(Task|Size)|TCPConnection|HTTPConnection)|ProfileEvents_(Query|(Disk)?S3WriteRequestsErrors|SelectQuery|InsertQuery|Failed(Select|Insert)Query|(Select|Insert)QueryTimeMicroseconds|InsertedRows|SelectedRows|DelayedInserts|RejectedInserts|QueryMemoryLimitExceeded)|AsyncMetrics_(MaxPartCountForPartition|TotalPartsOfMergeTreeTables|TotalBytesOfMergeTreeTables|ReplicasMaxAbsoluteDelay|Uptime|Disk(Available|Total)_.+))
+        regex: ClickHouse(Metrics_(Query|MemoryTracking|ReadonlyReplica|BackgroundMergesAndMutationsPool(Task|Size)|TCPConnection|HTTPConnection)|ProfileEvents_(Query|(Disk)?S3WriteRequestsErrors|SelectQuery|InsertQuery|Failed(Select|Insert)Query|(Select|Insert)QueryTimeMicroseconds|InsertedRows|SelectedRows|DelayedInserts|RejectedInserts|QueryMemoryLimitExceeded)|AsyncMetrics_(MaxPartCountForPartition|TotalPartsOfMergeTreeTables|TotalBytesOfMergeTreeTables|ReplicasMaxAbsoluteDelay|Uptime|Keeper(IsLeader|IsFollower|SyncedFollowers)|Disk(Available|Total)_.+))
         action: keep
