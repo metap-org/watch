@@ -33,6 +33,9 @@ configMapGenerator:
       - envoy-alerts.yml=envoy/alerts.yml
       - kafka-jobs.yml=kafka/jobs.yml
       - kafka-alerts.yml=kafka/alerts.yml
+      - backup-alerts.yml=backup/alerts.yml
+      - patroni-jobs.yml=patroni/jobs.yml
+      - patroni-alerts.yml=patroni/alerts.yml
       - postgres-jobs.yml=postgres/jobs.yml
       - postgres-alerts.yml=postgres/alerts.yml
       - rabbitmq-jobs.yml=rabbitmq/jobs.yml

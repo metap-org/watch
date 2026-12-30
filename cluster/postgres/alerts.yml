@@ -28,11 +28,13 @@ groups:
         annotations: { summary: 'Vacuum does not keep up on {{ $labels.instance }}: {{ $value | humanize }} transactions.' }
 
       # The nightly jobs of staging, also when one never worked, and the archive of CloudNativePG, which says 0 then.
+      # A job that somebody suspended, as in a dev cluster that needs no copies, is not told.
       - alert: CopyOld
         expr: |
           time() - max by (namespace, cronjob) (
               kube_cronjob_status_last_successful_time{cronjob=~"postgres-backup|offsite-backup"}
                 or kube_cronjob_created{cronjob=~"postgres-backup|offsite-backup"}) > 26 * 3600
+              unless on (namespace, cronjob) kube_cronjob_spec_suspend == 1
             or time() - max by (namespace, cell) (barman_cloud_cloudnative_pg_io_last_available_backup_timestamp) > 26 * 3600
         for: 1h
         labels: { severity: critical }

@@ -1,0 +1,57 @@
+rule_files: [alerts.yml]
+evaluation_interval: 5m
+tests:
+  - name: one copies each night, one has none, one is off. A second machine whose file is old does not matter
+    interval: 5m
+    input_series:
+      - { series: 'backup_last_timestamp_seconds{namespace="a",what="postgres",name="pg-main",node="pg-1"}', values: '0x287 86400x287 172800x100' }
+      - { series: 'backup_last_timestamp_seconds{namespace="a",what="postgres",name="pg-main",node="pg-2"}', values: '0x650' }
+      - { series: 'backup_last_timestamp_seconds{namespace="b",what="postgres",name="pg-main",node="pg-9"}', values: '0x650' }
+      - { series: 'node_load1{namespace="staging",node="pg-7"}', values: '1x650' }
+    alert_rule_test:
+      - { eval_time: 26h, alertname: BackupOld, exp_alerts: [] }
+      - eval_time: 50h
+        alertname: BackupOld
+        exp_alerts:
+          - exp_labels: { severity: critical, namespace: b, what: postgres, name: pg-main }
+            exp_annotations: { summary: 'The last good copy of postgres pg-main is older than a day, or there is none.' }
+
+  - name: the storage does not answer, nobody looks, and the log does not arrive
+    interval: 5m
+    input_series:
+      - { series: 'backup_readable{namespace="a",what="postgres",name="x",node="pg-1"}', values: '1x20 0x40' }
+      - { series: 'backup_log_failing{namespace="a",what="postgres",name="x",node="pg-1"}', values: '0x20 1x40' }
+      - { series: 'backup_checked_timestamp_seconds{namespace="b",what="postgres",name="y",node="pg-2"}', values: '0x60' }
+      - { series: 'backup_readable{namespace="b",what="postgres",name="y",node="pg-2"}', values: '1x60' }
+    alert_rule_test:
+      - { eval_time: 2h, alertname: BackupNotSeen, exp_alerts: [] }
+      - eval_time: 160m
+        alertname: BackupNotSeen
+        exp_alerts:
+          - exp_labels: { severity: critical, namespace: a, what: postgres, name: x }
+            exp_annotations: { summary: 'The copies of postgres x cannot be read, or nobody looks any more.' }
+      - eval_time: 200m
+        alertname: BackupNotSeen
+        exp_alerts:
+          - exp_labels: { severity: critical, namespace: a, what: postgres, name: x }
+            exp_annotations: { summary: 'The copies of postgres x cannot be read, or nobody looks any more.' }
+          - exp_labels: { severity: critical, namespace: b, what: postgres, name: y }
+            exp_annotations: { summary: 'The copies of postgres y cannot be read, or nobody looks any more.' }
+      - { eval_time: 2h, alertname: BackupLogFails, exp_alerts: [] }
+      - eval_time: 160m
+        alertname: BackupLogFails
+        exp_alerts:
+          - exp_labels: { severity: critical, namespace: a, what: postgres, name: x }
+            exp_annotations: { summary: 'The log of postgres x does not reach the storage of the copies.' }
+
+  - name: the weekly try
+    interval: 5m
+    input_series:
+      - { series: 'backup_restored_timestamp_seconds{namespace="a",what="postgres",name="x",node="pg-1"}', values: '0x2700' }
+    alert_rule_test:
+      - { eval_time: 215h, alertname: BackupNotTried, exp_alerts: [] }
+      - eval_time: 218h
+        alertname: BackupNotTried
+        exp_alerts:
+          - exp_labels: { severity: warning, namespace: a, what: postgres, name: x }
+            exp_annotations: { summary: 'The last copy of postgres x that was brought back in a try is 9d 2h 0m 0s old.' }

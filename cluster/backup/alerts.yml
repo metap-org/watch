@@ -1,0 +1,35 @@
+# Copies of data that a job makes on a machine outside of the cluster, such as those of ../../../ground. Each such machine asks the
+# storage itself for the newest copy, every 15 minutes, and node-exporter shows it (backup_*). A copy that somebody deleted is missed too.
+#
+# A machine that makes no copies has no such measures, and nobody is woken. So dev and staging need no silence.
+groups:
+  - name: backup
+    rules:
+      - alert: BackupOld
+        expr: time() - max by (namespace, what, name) (backup_last_timestamp_seconds) > 26 * 3600
+        for: 1h
+        labels: { severity: critical }
+        annotations: { summary: 'The last good copy of {{ $labels.what }} {{ $labels.name }} is older than a day, or there is none.' }
+
+      # The log stays on its disk meanwhile, and Postgres stops when that is full.
+      - alert: BackupLogFails
+        expr: max by (namespace, what, name) (backup_log_failing) == 1
+        for: 45m
+        labels: { severity: critical }
+        annotations: { summary: 'The log of {{ $labels.what }} {{ $labels.name }} does not reach the storage of the copies.' }
+
+      # Nobody knows then whether there is a copy.
+      - alert: BackupNotSeen
+        expr: |
+          max by (namespace, what, name) (backup_readable) == 0
+            or time() - max by (namespace, what, name) (backup_checked_timestamp_seconds) > 2 * 3600
+        for: 45m
+        labels: { severity: critical }
+        annotations: { summary: 'The copies of {{ $labels.what }} {{ $labels.name }} cannot be read, or nobody looks any more.' }
+
+      # Only where somebody turned the weekly try on, and it worked once.
+      - alert: BackupNotTried
+        expr: time() - max by (namespace, what, name) (backup_restored_timestamp_seconds) > 9 * 86400
+        for: 1h
+        labels: { severity: warning }
+        annotations: { summary: 'The last copy of {{ $labels.what }} {{ $labels.name }} that was brought back in a try is {{ $value | humanizeDuration }} old.' }

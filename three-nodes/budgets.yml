@@ -1,0 +1,20 @@
+# While nodes are emptied one after the other, as at an upgrade, the next one waits until what left the last one runs again.
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata: { name: prometheus, namespace: monitoring }
+spec: { maxUnavailable: 1, selector: { matchLabels: { app: prometheus } } }
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata: { name: alertmanager, namespace: monitoring }
+spec: { maxUnavailable: 1, selector: { matchLabels: { app: alertmanager } } }
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata: { name: loki, namespace: monitoring }
+spec: { maxUnavailable: 1, selector: { matchLabels: { app: loki } } }
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata: { name: thanos, namespace: monitoring }
+spec: { maxUnavailable: 1, selector: { matchLabels: { app: thanos } } }
