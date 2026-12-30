@@ -63,8 +63,10 @@ configMapGenerator:
   - { name: grafana, files: [grafana-source.yml, grafana-dashboards.yml] }
   - { name: alertmanager, files: [alertmanager.sh, alertmanager.yml, alertmanager.tmpl] }
   - { name: kube-state-metrics, files: [rke2/copies.yml] }
-  # Where logs and traces are. For an S3 outside: its address, S3_INSECURE=false, its region and buckets, and no cold.yml above.
-  - { name: cold, literals: ['S3_ENDPOINT=cold:8333', S3_INSECURE=true, S3_REGION=us-east-1, LOGS_BUCKET=logs, TRACES_BUCKET=traces, MEASURES_BUCKET=measures] }
+  # Where logs and traces are. ../s3-outside takes an S3 outside instead.
+  # LINES_URL is for ../lines, and here since a component wins over the kustomization.yml that names it.
+  - name: cold
+    literals: ['S3_ENDPOINT=cold:8333', S3_INSECURE=true, S3_REGION=us-east-1, LOGS_BUCKET=logs, TRACES_BUCKET=traces, MEASURES_BUCKET=measures, 'LINES_URL=http://cold:8333/lines/']
   - { name: loki, files: [loki.yml] }
   - { name: alloy, files: [alloy.alloy, where.alloy] }
   - { name: tempo, files: [tempo.yml] }

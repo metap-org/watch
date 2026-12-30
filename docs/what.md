@@ -143,8 +143,7 @@ Click an alert in it for the lines of that program. A message about an alert has
 Loki and Tempo write to an S3 of their own, and have only the last hour on their own disks. It is not the storage of the products, whose lines are wanted when it is away.
 
 - **`cold` in `cluster/` is that S3:** SeaweedFS with one copy, on the disk of one node. When that disk dies, all old lines and traces are gone.
-- **An S3 outside of the cluster is better.** Make three buckets and a login for them, put the login in the secret `cold`, and in `kustomization.yml` set the
-  literals of `cold` (address without `https://`, `S3_INSECURE=false`, region, buckets) and take `cold.yml` out. The buckets need no rule that deletes: Loki and Tempo do it.
+- **[An S3 outside](#an-s3-outside) of the cluster is better,** and with three nodes `cold` is what still has one copy.
 - **When Loki or its node dies with its disk, up to about 75 minutes of lines are lost:** a line goes to the S3 after an hour at the latest, and the index
   that finds it every 15 minutes. For Tempo it is about half an hour. A restart alone loses nothing. With
   [three nodes](#watching-with-three-nodes) no line is lost.
@@ -153,7 +152,7 @@ Loki and Tempo write to an S3 of their own, and have only the last hour on their
   **Older lines are then missing in a search without an error,** and come back up to 5 minutes after the S3 does.
 
 Tried on 2026-12-27 in k3s in Docker: Loki and Tempo killed and their volumes deleted, and the S3 away for 16 minutes. A line of six days ago among 400,000 was found in
-half a second to a second. Not tried: an S3 outside, and the deletion after 90 and 14 days.
+half a second to a second. Not tried: the deletion after 90 and 14 days.
 
 How much room: Loki packs lines to an eighth. An order of a shop made 17 lines, about 5 KB.
 
@@ -164,6 +163,33 @@ How much room: Loki packs lines to an eighth. An order of a shop made 17 lines, 
 | 500 orders a second | 2.4 TB. Take an S3 outside, or fewer days (`retention_period` in `loki.yml`) |
 
 Nothing is deleted sooner when the disk is full, but `DiskFills` tells it before.
+
+### An S3 outside
+
+Make three buckets, not those of the products, and a login that may read, write, delete and list in them. Then:
+
+```bash
+kubectl create secret generic cold -n monitoring --from-literal=S3_ACCESS_KEY=<yours> --from-literal=S3_SECRET_KEY=<yours>
+kubectl create secret generic cold-ca -n monitoring --from-file=ca.crt      # only if the S3 has a certificate of your own
+```
+
+```yaml
+resources: [https://github.com/metap-org/watch//three-nodes?ref=<commit>]
+components: [https://github.com/metap-org/watch//s3-outside?ref=<commit>]
+configMapGenerator:
+  - name: cold
+    namespace: monitoring
+    behavior: merge
+    literals: ['S3_ENDPOINT=s3.example.com', S3_REGION=eu-central-1, LOGS_BUCKET=shop-logs, TRACES_BUCKET=shop-traces, MEASURES_BUCKET=shop-measures]
+```
+
+- **`cold` is then gone from the cluster.** Its volume `data-cold-0` stays until you delete it.
+- **Old lines do not move by themselves.** Copy the buckets with `rclone sync` before, once while all runs and once more with Loki and Tempo stopped. Or begin anew.
+- **The buckets need no rule that deletes:** Loki does it after 90 days, Tempo after 14, Thanos after a year.
+- **Use another S3 than that of the backups,** or at least another login: who can delete lines must not be able to delete backups.
+
+Tried on 2026-12-30 in k3s in Docker with three nodes and an S3 with HTTPS and a certificate of our own: lines, traces and measures came there. While it had no
+buckets Loki and Tempo did not start, and while it refused to write all three kept what they had and sent it later.
 
 ## Watching with three nodes
 

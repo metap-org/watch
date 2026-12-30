@@ -46,7 +46,8 @@ metadata: { labels: { lines: wide } }
 From then on a line of these pods goes to ClickHouse **instead of Loki** when it is JSON and has the fields `path` and `status`. All others go to Loki as before,
 such as errors and what a program says when it starts. A line may have any other fields, and nothing has to be told beforehand. Up to 1,024 different ones are fast.
 
-An S3 outside: besides [what the others need](what.md#where-logs-and-traces-are), set `LINES_URL` to `https://<address>/<bucket>/lines/` in the ConfigMap `cold`.
+An S3 outside: name [`s3-outside`](what.md#an-s3-outside) too, and set `LINES_URL=https://<address>/<bucket>/lines/` with the other values. The bucket may be one of the others, as `lines/` is a folder of it.
+The certificate must be one that everybody knows: ClickHouse does not read `cold-ca`.
 
 ## Search
 

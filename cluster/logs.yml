@@ -17,6 +17,8 @@ spec:
           image: grafana/loki:3.6.24
           args: [-config.file=/etc/loki/loki.yml, -config.expand-env=true]
           envFrom: [{ configMapRef: { name: cold } }, { secretRef: { name: cold } }]
+          # A certificate of your own, besides those that everybody knows. See ../s3-outside.
+          env: [{ name: SSL_CERT_DIR, value: /cold-ca }]
           ports: [{ name: metrics, containerPort: 3100 }]
           readinessProbe: { httpGet: { path: /ready, port: metrics } }
           livenessProbe: { httpGet: { path: /ready, port: metrics }, initialDelaySeconds: 120, periodSeconds: 30, failureThreshold: 10 }
@@ -24,10 +26,12 @@ spec:
           securityContext: { readOnlyRootFilesystem: true, allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }
           volumeMounts:
             - { name: data, mountPath: /loki }
+            - { name: ca, mountPath: /cold-ca, readOnly: true }
             - { name: config, mountPath: /etc/loki, readOnly: true }
             - { name: tmp, mountPath: /tmp }
       volumes:
         - { name: config, configMap: { name: loki } }
+        - { name: ca, secret: { secretName: cold-ca, optional: true } }
         - { name: tmp, emptyDir: {} }
   volumeClaimTemplates:
     - metadata: { name: data }

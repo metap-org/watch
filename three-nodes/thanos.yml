@@ -71,13 +71,15 @@ spec:
           env:
             - { name: AWS_ACCESS_KEY_ID, valueFrom: { secretKeyRef: { name: cold, key: S3_ACCESS_KEY } } }
             - { name: AWS_SECRET_ACCESS_KEY, valueFrom: { secretKeyRef: { name: cold, key: S3_SECRET_KEY } } }
+            - { name: SSL_CERT_DIR, value: /cold-ca }
           envFrom: [{ configMapRef: { name: cold } }]
           ports: [{ name: grpc, containerPort: 10901 }, { name: metrics, containerPort: 10902 }]
           readinessProbe: { httpGet: { path: /-/ready, port: metrics } }
           livenessProbe: { httpGet: { path: /-/healthy, port: metrics }, initialDelaySeconds: 60, periodSeconds: 30 }
           resources: { requests: { cpu: 20m, memory: 128Mi }, limits: { memory: 1Gi } }
           securityContext: { readOnlyRootFilesystem: true, allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }
-          volumeMounts: [{ name: data, mountPath: /data }]
+          volumeMounts: [{ name: data, mountPath: /data }, { name: ca, mountPath: /cold-ca, readOnly: true }]
+      volumes: [{ name: ca, secret: { secretName: cold-ca, optional: true } }]
   volumeClaimTemplates:
     - metadata: { name: data }
       spec: { accessModes: [ReadWriteOnce], resources: { requests: { storage: 5Gi } } }
@@ -132,13 +134,15 @@ spec:
           env:
             - { name: AWS_ACCESS_KEY_ID, valueFrom: { secretKeyRef: { name: cold, key: S3_ACCESS_KEY } } }
             - { name: AWS_SECRET_ACCESS_KEY, valueFrom: { secretKeyRef: { name: cold, key: S3_SECRET_KEY } } }
+            - { name: SSL_CERT_DIR, value: /cold-ca }
           envFrom: [{ configMapRef: { name: cold } }]
           ports: [{ name: metrics, containerPort: 10902 }]
           readinessProbe: { httpGet: { path: /-/ready, port: metrics } }
           livenessProbe: { httpGet: { path: /-/healthy, port: metrics }, initialDelaySeconds: 60, periodSeconds: 30 }
           resources: { requests: { cpu: 20m, memory: 128Mi }, limits: { memory: 2Gi } }
           securityContext: { readOnlyRootFilesystem: true, allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }
-          volumeMounts: [{ name: data, mountPath: /data }]
+          volumeMounts: [{ name: data, mountPath: /data }, { name: ca, mountPath: /cold-ca, readOnly: true }]
+      volumes: [{ name: ca, secret: { secretName: cold-ca, optional: true } }]
   volumeClaimTemplates:
     - metadata: { name: data }
       spec: { accessModes: [ReadWriteOnce], resources: { requests: { storage: 20Gi } } }
