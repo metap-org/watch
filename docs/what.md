@@ -300,7 +300,7 @@ each channel the job failed and named it. It also failed when the two Alertmanag
 | `PostgresNoPrimary` | `patronictl -c /etc/patroni/config.yml list` on any of its machines. Two of three have to run |
 | `PostgresTwoPrimaries` | on the one that `patronictl list` does not call Leader: `systemctl restart patroni` |
 | `PostgresMachineAway`, `PostgresEtcdAway` | the machine, then `journalctl -u patroni -u etcd`. If it is lost, put an empty one with the same address there and run `ground` again |
-| `PostgresReplicaAlone` | `journalctl -u patroni` there. If its log is gone: `patronictl reinit` |
+| `PostgresReplicaAlone` | `journalctl -u patroni` there. If its log is gone: `ground-pg-rejoin --yes` there |
 | `PostgresMoved` | nothing, but look why the old one went |
 | `PostgresPaused` | `patronictl resume` |
 | `PostgresEtcdSlow` | something else writes to that disk, or it is too slow |
