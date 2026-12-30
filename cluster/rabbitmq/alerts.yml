@@ -14,6 +14,15 @@ groups:
         labels: { severity: warning }
         annotations: { summary: '{{ $value }} servers of RabbitMQ do not reach the others.' }
 
+      # A quorum queue needs more than half of the servers.
+      - alert: RabbitNoMajority
+        expr: |
+          2 * max by (namespace) (rabbitmq_unreachable_cluster_peers_count)
+            > count by (namespace) (up{job="rabbitmq"})
+        for: 1m
+        labels: { severity: critical }
+        annotations: { summary: 'More than half of the servers of RabbitMQ are away. The queues take and give nothing.' }
+
       # metap puts there what failed each time. The queues .retry.<n> wait on purpose.
       - alert: RabbitDeadMessages
         expr: sum by (namespace, queue) (rabbitmq_detailed_queue_messages{queue=~".+\\.dlq"}) > 0

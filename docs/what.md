@@ -114,13 +114,14 @@ product puts into the ConfigMap `prometheus`, as it does with its alerts. [The e
 | `machine` | node-exporter, started with `--collector.systemd` so that `UnitFailed` works, port 9100 |
 | `postgres`, `pgbouncer`, `rabbitmq`, `clickhouse`, `valkey`, `kafka`, `seaweedfs` | the same as in a pod |
 | `patroni`, `etcd` | a Postgres of several machines, ports 8008 and 2381. [ground](https://github.com/metap-org/ground) makes one, and opens them for `pg_monitor_from` |
+| `valkey`, `clickhouse` as clusters | `ground` makes them too. Each Valkey also needs `cluster: <its name>`, or its alerts do not know who belongs together. Keeper is a second target of `clickhouse`, port 9364. Ports 9121, 15692, 9363 and 9364 are open for `valkey_monitor_from`, `rabbit_monitor_from` and `clickhouse_monitor_from` |
 | `metap` | the port for measures of a program on metap, which also needs `service: <its name>` |
 
 - Each needs `namespace`, which the alerts and dashboards show, and `node`, the name of the machine. `MachineAway` then keeps the other alerts about it quiet.
 - The machine must let the nodes of the cluster in at these ports, and nobody else: the measures have no login.
 - Its logs do not come here yet.
 - **Copies of data** that a machine makes are in what its node-exporter shows, as `backup_*`: when the newest one was made, by asking the storage, whether the log
-  arrives, and when one was last brought back in a try. `ground` writes these files for its Postgres, and node-exporter must read their folder
+  arrives, and when one was last brought back in a try. `ground` writes these files for its Postgres and ClickHouse, and node-exporter must read their folder
   (`--collector.textfile.directory=/var/lib/prometheus/node-exporter`). A machine that makes no copies, as in dev, has none of these measures and no alerts.
 
 ## Logs
@@ -293,10 +294,10 @@ each channel the job failed and named it. It also failed when the two Alertmanag
 | `PostgresReplicaBehind` | the disk and network of that node. If its log is gone, make the replica again |
 | `PostgresTransactionIds` | a transaction that never ends, or a slot that nobody reads, stops vacuum. There are weeks left |
 | `CopyOld` | the log of the last job, or the status of the archive (`kubectl describe objectstore`). A run by hand counts too. Where no copies are wanted, as in dev, `kubectl patch cronjob postgres-backup -p '{"spec":{"suspend":true}}'` keeps it quiet |
-| `BackupOld` | `journalctl -u ground-pg-backup` on the primary. By hand: `systemctl start ground-pg-backup` |
+| `BackupOld` | `what` says of which program. Postgres: `journalctl -u ground-pg-backup` on the primary, by hand `systemctl start ground-pg-backup`. ClickHouse: the same with `ground-ch-backup`, on both copies |
 | `BackupLogFails` | the storage of the copies and its key: `runuser -u postgres -- pgbackrest --stanza=<name> check`. Postgres stops when its disk is full of log |
-| `BackupNotSeen` | `systemctl status ground-pg-backup-check.timer`, and whether the storage answers from that machine |
-| `BackupNotTried` | `journalctl -u ground-pg-backup-try`. Mostly too little room on the disk. A copy that cannot be brought back is none |
+| `BackupNotSeen` | `systemctl status ground-pg-backup-check.timer`, or `ground-ch-…`, and whether the storage answers from that machine |
+| `BackupNotTried` | `journalctl -u ground-pg-backup-try`, or `ground-ch-…`. Mostly too little room on the disk. A copy that cannot be brought back is none |
 | `PostgresNoPrimary` | `patronictl -c /etc/patroni/config.yml list` on any of its machines. Two of three have to run |
 | `PostgresTwoPrimaries` | on the one that `patronictl list` does not call Leader: `systemctl restart patroni` |
 | `PostgresMachineAway`, `PostgresEtcdAway` | the machine, then `journalctl -u patroni -u etcd`. If it is lost, put an empty one with the same address there and run `ground` again |
@@ -307,13 +308,19 @@ each channel the job failed and named it. It also failed when the two Alertmanag
 | `RabbitTakesNothing` | more memory or disk for RabbitMQ, or empty the queue that is largest. Until then all who send wait |
 | `RabbitDeadMessages` | the log of the program that reads the queue says why it failed. Repair it, then move the messages back or delete them |
 | `RabbitNobodyReads`, `RabbitReaderBehind` | the program that reads the queue is away or too slow. If nobody needs it any more, delete the queue |
-| `RabbitPeersAway` | the network between its servers, or one is away |
+| `RabbitPeersAway`, `RabbitNoMajority` | the network between its servers, or some are away: `rabbitmqctl cluster_status`. With more than half of them back all goes on. A lost machine: put an empty one with the same address there and run `ground` again |
 | `ClickHouseManyParts`, `ClickHouseRefusesWrites` | write seldom and many rows at once, or turn on `async_insert`. A finer partition than a day makes it worse |
 | `ClickHouseWritesFail` | `system.query_log`, `type != 'QueryFinish'` |
 | `MachineAway` | the machine, then the network and firewall between it and the cluster |
 | `MachineOutOfMemory` | `systemctl status` and `ps aux --sort=-rss` there |
 | `UnitFailed` | `journalctl -u <the program>` on that machine |
 | `ClickHouseReadOnly`, `ClickHouseReplicaBehind` | whether Keeper answers, then `system.replicas` |
+| `ClickHouseKeeperAway` | the machine, then `journalctl -u clickhouse-keeper`. If it is lost, put an empty one with the same address there and run `ground` again |
+| `ValkeyFull` | what fills it: `valkey-cli --bigkeys`. Then a larger `maxmemory`, or let it throw old keys away if it is only a cache |
+| `ValkeyDiskFails` | room on its disk |
+| `ValkeyNoPrimary` | `ground-valkey-status` on each machine. Sentinel needs two of three |
+| `ValkeyPrimaryAlone` | the other two machines. It takes writes again when one of them is back |
+| `ValkeyMachineAway`, `ValkeyReplicaAlone` | the machine, then `journalctl -u valkey-server -u valkey-sentinel`. If it is lost, put an empty one with the same address there and run `ground` again |
 | `KafkaCopiesMissing`, `KafkaReaderBehind` | a broker is away, or the worker is too slow or down |
 | `LogsLost` | see whether Loki runs and has room. Else the dashboard "Logs" shows which program writes so much |
 | `AlertmanagersApart` | the network between the nodes, port 9094 with TCP and UDP |

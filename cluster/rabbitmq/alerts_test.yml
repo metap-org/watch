@@ -2,6 +2,21 @@
 rule_files: [alerts.yml]
 evaluation_interval: 1m
 tests:
+  - name: one of three servers is away, then two
+    interval: 1m
+    input_series:
+      - { series: 'up{job="rabbitmq",namespace="shop",instance="a"}', values: '1x40' }
+      - { series: 'up{job="rabbitmq",namespace="shop",instance="b"}', values: '0x40' }
+      - { series: 'up{job="rabbitmq",namespace="shop",instance="c"}', values: '1x20 0x20' }
+      - { series: 'rabbitmq_unreachable_cluster_peers_count{namespace="shop",instance="a"}', values: '1x20 2x20' }
+    alert_rule_test:
+      - { eval_time: 15m, alertname: RabbitNoMajority, exp_alerts: [] }
+      - eval_time: 30m
+        alertname: RabbitNoMajority
+        exp_alerts:
+          - exp_labels: { severity: critical, namespace: shop }
+            exp_annotations: { summary: 'More than half of the servers of RabbitMQ are away. The queues take and give nothing.' }
+
   - name: no room, and a server that does not reach the others
     interval: 1m
     input_series:

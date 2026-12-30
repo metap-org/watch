@@ -11,6 +11,12 @@
   targets: ['10.0.0.21:8008']
 - labels: { watch: etcd, namespace: waap, node: pg-1 }
   targets: ['10.0.0.21:2381']
+# Three machines with Valkey and Sentinel. `cluster` tells its alerts that they belong together.
+- labels: { watch: valkey, namespace: waap, node: mq-1, cluster: cache-main }
+  targets: ['10.0.0.31:9121']
+# ClickHouse with two copies: 9363 is the server, and 9364 is Keeper, on all three.
+- labels: { watch: clickhouse, namespace: waap, node: ch-1 }
+  targets: ['10.0.0.41:9363', '10.0.0.41:9364']
 # A program on metap also needs a name.
 - labels: { watch: metap, namespace: waap, node: edge-1, service: waf-edge }
   targets: ['10.0.0.13:4000']

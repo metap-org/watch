@@ -1,0 +1,70 @@
+# promtool test rules alerts_test.yml
+rule_files: [alerts.yml]
+evaluation_interval: 1m
+tests:
+  - name: the primary dies, and nobody takes over for 10 minutes
+    interval: 1m
+    input_series:
+      - { series: 'up{job="valkey",cluster="c",instance="a"}', values: '1x10 0x50' }
+      - { series: 'up{job="valkey",cluster="c",instance="b"}', values: '1x60' }
+      - { series: 'up{job="valkey",cluster="c",instance="d"}', values: '1x60' }
+      - { series: 'redis_up{job="valkey",cluster="c",instance="a"}', values: '1x10 _x50' }
+      - { series: 'redis_up{job="valkey",cluster="c",instance="b"}', values: '1x60' }
+      - { series: 'redis_up{job="valkey",cluster="c",instance="d"}', values: '1x60' }
+      - { series: 'redis_instance_info{cluster="c",instance="a",role="master"}', values: '1x10 stale' }
+      - { series: 'redis_instance_info{cluster="c",instance="b",role="slave"}', values: '1x20 stale' }
+      - { series: 'redis_instance_info{cluster="c",instance="b",role="master"}', values: '_x21 1x40' }
+      - { series: 'redis_connected_slaves{cluster="c",instance="b"}', values: '0x30 1x30' }
+      - { series: 'redis_master_link_up{cluster="c",instance="d"}', values: '1x10 0x20 1x30' }
+      - { series: 'up{job="valkey",instance="one"}', values: '1x60' }
+      - { series: 'redis_connected_slaves{instance="one"}', values: '0x60' }
+      - { series: 'redis_instance_info{instance="one",role="master"}', values: '1x60' }
+    alert_rule_test:
+      - { eval_time: 9m, alertname: ValkeyNoPrimary, exp_alerts: [] }
+      - eval_time: 15m
+        alertname: ValkeyNoPrimary
+        exp_alerts:
+          - exp_labels: { severity: critical, cluster: c }
+            exp_annotations: { summary: 'No machine of c takes writes.' }
+      - { eval_time: 25m, alertname: ValkeyNoPrimary, exp_alerts: [] }
+      - eval_time: 25m
+        alertname: ValkeyPrimaryAlone
+        exp_alerts:
+          - exp_labels: { severity: critical, cluster: c, instance: b }
+            exp_annotations: { summary: 'No replica follows the primary of c, b, so it takes no writes.' }
+      - { eval_time: 40m, alertname: ValkeyPrimaryAlone, exp_alerts: [] }
+      - eval_time: 25m
+        alertname: ValkeyMachineAway
+        exp_alerts:
+          - exp_labels: { severity: warning, job: valkey, cluster: c, instance: a }
+            exp_annotations: { summary: 'Valkey on a does not run. With three machines, the next one that goes can stop all writes.' }
+      - eval_time: 25m
+        alertname: ValkeyReplicaAlone
+        exp_alerts:
+          - exp_labels: { severity: warning, cluster: c, instance: d }
+            exp_annotations: { summary: 'The replica d does not follow the primary, so it has old data and cannot take over.' }
+
+  - name: one is full, one throws old keys away, and one cannot write to its disk
+    interval: 1m
+    input_series:
+      - { series: 'redis_memory_used_bytes{instance="a"}', values: '95x20' }
+      - { series: 'redis_memory_max_bytes{instance="a"}', values: '100x20' }
+      - { series: 'redis_instance_info{instance="a",role="master",maxmemory_policy="noeviction"}', values: '1x20' }
+      - { series: 'redis_memory_used_bytes{instance="b"}', values: '95x20' }
+      - { series: 'redis_memory_max_bytes{instance="b"}', values: '100x20' }
+      - { series: 'redis_instance_info{instance="b",role="master",maxmemory_policy="allkeys-lru"}', values: '1x20' }
+      - { series: 'redis_memory_used_bytes{instance="c"}', values: '95x20' }
+      - { series: 'redis_memory_max_bytes{instance="c"}', values: '0x20' }
+      - { series: 'redis_instance_info{instance="c",role="master",maxmemory_policy="noeviction"}', values: '1x20' }
+      - { series: 'redis_aof_last_write_status{instance="b"}', values: '0x20' }
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: ValkeyFull
+        exp_alerts:
+          - exp_labels: { severity: critical, instance: a }
+            exp_annotations: { summary: 'Valkey a uses 95% of its memory. At 100% it takes no writes.' }
+      - eval_time: 10m
+        alertname: ValkeyDiskFails
+        exp_alerts:
+          - exp_labels: { severity: critical, instance: b }
+            exp_annotations: { summary: 'Valkey b cannot write to its disk, and takes no writes.' }

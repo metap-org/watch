@@ -31,3 +31,12 @@ groups:
         for: 5m
         labels: { severity: warning }
         annotations: { summary: '{{ $labels.instance }} is {{ $value | humanizeDuration }} behind the others.' }
+
+      # Keeper in a process of its own, as ../../../ground makes it: port 9364 of its machine. Each says it alone.
+      - alert: ClickHouseKeeperAway
+        expr: |
+          up{job="clickhouse",instance=~".+:9364"} == 0
+            or on (namespace, instance) ClickHouseAsyncMetrics_KeeperIsLeader{instance=~".+:9364"} + on (namespace, instance) ClickHouseAsyncMetrics_KeeperIsFollower == 0
+        for: 5m
+        labels: { severity: warning }
+        annotations: { summary: 'Keeper on {{ $labels.instance }} is away. Without two of three no table takes writes.' }
