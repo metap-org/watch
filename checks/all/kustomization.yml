@@ -1,4 +1,4 @@
-# Only for `make check`: all that there is, together.
+# Only for `make check`: all that there is, together, but for ../../s3-outside.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources: [../../three-nodes]

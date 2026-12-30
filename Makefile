@@ -25,6 +25,7 @@ folders:
 	$(KUBECTL) kustomize three-nodes >/dev/null
 	$(KUBECTL) kustomize mockhub >/dev/null
 	$(KUBECTL) kustomize checks/all >/dev/null
+	$(KUBECTL) kustomize checks/s3-outside | (! grep -n 'cold:8333')
 
 metap-rules:
 	curl -fsS https://raw.githubusercontent.com/metap-org/metap/$(METAP)/pkg/observe/rules/alerts.yml -o cluster/metap/alerts.yml

@@ -11,8 +11,7 @@ configMapGenerator:
   - name: lines
     namespace: monitoring
     files: [clickhouse.xml, tables.xml, users.xml]
-  # For an S3 outside: its address with https:// and its bucket, which may be shared as `lines/` is a folder of it.
-  - { name: cold, namespace: monitoring, behavior: merge, literals: [LINES_BUCKET=lines, 'LINES_URL=http://cold:8333/lines/'] }
+  - { name: cold, namespace: monitoring, behavior: merge, literals: [LINES_BUCKET=lines] }
   - { name: alloy, namespace: monitoring, behavior: merge, files: [where.alloy] }
   - { name: prometheus, namespace: monitoring, behavior: merge, files: [lines-alerts.yml=alerts.yml] }
   - { name: dashboards, namespace: monitoring, behavior: merge, files: [lines.json=dashboard.json] }
