@@ -43,6 +43,9 @@ tests:
       - { series: 'kube_cronjob_created{namespace="b",cronjob="postgres-backup"}', values: '0x620' }
       - { series: 'kube_cronjob_created{namespace="c",cronjob="offsite-backup"}', values: '0x620' }
       - { series: 'kube_cronjob_created{namespace="c",cronjob="something-else"}', values: '0x620' }
+      - { series: 'kube_cronjob_created{namespace="dev",cronjob="postgres-backup"}', values: '0x620' }
+      - { series: 'kube_cronjob_spec_suspend{namespace="dev",cronjob="postgres-backup"}', values: '1x620' }
+      - { series: 'kube_cronjob_spec_suspend{namespace="b",cronjob="postgres-backup"}', values: '0x620' }
       - { series: 'barman_cloud_cloudnative_pg_io_last_available_backup_timestamp{namespace="d",cell="b",instance="pg-b-1"}', values: '0x620' }
     alert_rule_test:
       - { eval_time: 25h, alertname: CopyOld, exp_alerts: [] }

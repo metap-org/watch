@@ -13,7 +13,7 @@
 # A cluster that has cluster/ keeps its measures, but only what comes from now on goes to the S3.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
-resources: [../cluster, thanos.yml, peers.yml]
+resources: [../cluster, thanos.yml, peers.yml, budgets.yml]
 patches:
   # Thanos packs the blocks in the S3, so Prometheus must leave them as they are.
   - target: { kind: StatefulSet, name: prometheus }

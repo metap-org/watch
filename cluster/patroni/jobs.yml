@@ -1,0 +1,24 @@
+# A Postgres of several machines with Patroni, outside of the cluster, and the etcd in which they agree. ../../../ground makes one.
+# Kubernetes has CloudNativePG for that.
+scrape_configs:
+  # It shows its state to all. The certificate is of an authority that only its machines know, so nothing secret is asked or sent.
+  - job_name: patroni
+    scheme: https
+    tls_config: { insecure_skip_verify: true }
+    file_sd_configs: [{ files: [/etc/prometheus/*-machines.yml] }]
+    relabel_configs:
+      - { source_labels: [watch], regex: patroni, action: keep }
+      - { regex: watch, action: labeldrop }
+    metric_relabel_configs:
+      - source_labels: [__name__]
+        regex: patroni_(primary|replica|postgres_running|postgres_streaming|postgres_timeline|failsafe_mode_is_active|is_paused|pending_restart)
+        action: keep
+  # Under other names than the etcd of Kubernetes, whose alerts say something else.
+  - job_name: machines-etcd
+    file_sd_configs: [{ files: [/etc/prometheus/*-machines.yml] }]
+    relabel_configs:
+      - { source_labels: [watch], regex: etcd, action: keep }
+      - { regex: watch, action: labeldrop }
+    metric_relabel_configs:
+      - { source_labels: [__name__], regex: etcd_(server_has_leader|disk_wal_fsync_duration_seconds_bucket), action: keep }
+      - { source_labels: [__name__], regex: (.+), target_label: __name__, replacement: machines_$1 }

@@ -6,6 +6,11 @@
   targets: ['10.0.0.11:15692']
 - labels: { watch: clickhouse, namespace: waap, node: ch-1 }
   targets: ['10.0.0.12:9363']
+# Three machines with Postgres and Patroni, as ../../../ground makes them: 8008 and 2381, and `watch: machine` for each as above.
+- labels: { watch: patroni, namespace: waap, node: pg-1 }
+  targets: ['10.0.0.21:8008']
+- labels: { watch: etcd, namespace: waap, node: pg-1 }
+  targets: ['10.0.0.21:2381']
 # A program on metap also needs a name.
 - labels: { watch: metap, namespace: waap, node: edge-1, service: waf-edge }
   targets: ['10.0.0.13:4000']

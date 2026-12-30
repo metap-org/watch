@@ -12,7 +12,7 @@
 | Kafka | an exporter by Strimzi, or `kafka-exporter` |
 | Storage | SeaweedFS itself. In a cloud its provider watches it |
 | Gateway | its proxies, also when the next certificate ends |
-| Copies of the databases | the time of the last good nightly job, or that of the archive |
+| Copies of the databases | the time of the last good nightly job, or that of the archive. On machines outside, what the storage itself has |
 
 - **Postgres has no measures for each database**, as every customer has one. The usual ones made two rows for each of 837 databases. Ask
   `pg_stat_database` about a single one.
@@ -113,11 +113,15 @@ product puts into the ConfigMap `prometheus`, as it does with its alerts. [The e
 |---|---|
 | `machine` | node-exporter, started with `--collector.systemd` so that `UnitFailed` works, port 9100 |
 | `postgres`, `pgbouncer`, `rabbitmq`, `clickhouse`, `valkey`, `kafka`, `seaweedfs` | the same as in a pod |
+| `patroni`, `etcd` | a Postgres of several machines, ports 8008 and 2381. [ground](https://github.com/metap-org/ground) makes one, and opens them for `pg_monitor_from` |
 | `metap` | the port for measures of a program on metap, which also needs `service: <its name>` |
 
 - Each needs `namespace`, which the alerts and dashboards show, and `node`, the name of the machine. `MachineAway` then keeps the other alerts about it quiet.
 - The machine must let the nodes of the cluster in at these ports, and nobody else: the measures have no login.
 - Its logs do not come here yet.
+- **Copies of data** that a machine makes are in what its node-exporter shows, as `backup_*`: when the newest one was made, by asking the storage, whether the log
+  arrives, and when one was last brought back in a try. `ground` writes these files for its Postgres, and node-exporter must read their folder
+  (`--collector.textfile.directory=/var/lib/prometheus/node-exporter`). A machine that makes no copies, as in dev, has none of these measures and no alerts.
 
 ## Logs
 
@@ -178,6 +182,7 @@ Nothing is deleted sooner when the disk is full, but `DiskFills` tells it before
 - **After two faults within an hour a search can miss lines for a while.** Loki answers when two of three did, and those may be the two that were away. The third
   still has the lines, and they are found again when it wrote them to the S3, after 80 minutes at the latest.
 - `MeasuresOnlyHere` and `MeasuresNotPacked` tell when Thanos cannot work, `AlertmanagersApart` when messages would come twice.
+- **An upgrade takes one node at a time:** `kubectl drain` waits until what left the last node runs again (`budgets.yml`).
 - There must be one `thanos-compact` for a bucket. So two clusters need two buckets.
 
 Tried on 2026-12-27 in k3s in Docker with three nodes. The one with a Prometheus, an Alertmanager, a Loki, `cold` and `kube-state-metrics` was killed: no line and no
@@ -287,7 +292,18 @@ each channel the job failed and named it. It also failed when the two Alertmanag
 | `PostgresConnections`, `PgBouncerWaits`, `PgBouncerBusy` | too few connections, or too many programs. PgBouncer uses one CPU, so more copies help |
 | `PostgresReplicaBehind` | the disk and network of that node. If its log is gone, make the replica again |
 | `PostgresTransactionIds` | a transaction that never ends, or a slot that nobody reads, stops vacuum. There are weeks left |
-| `CopyOld` | the log of the last job, or the status of the archive (`kubectl describe objectstore`). A run by hand counts too |
+| `CopyOld` | the log of the last job, or the status of the archive (`kubectl describe objectstore`). A run by hand counts too. Where no copies are wanted, as in dev, `kubectl patch cronjob postgres-backup -p '{"spec":{"suspend":true}}'` keeps it quiet |
+| `BackupOld` | `journalctl -u ground-pg-backup` on the primary. By hand: `systemctl start ground-pg-backup` |
+| `BackupLogFails` | the storage of the copies and its key: `runuser -u postgres -- pgbackrest --stanza=<name> check`. Postgres stops when its disk is full of log |
+| `BackupNotSeen` | `systemctl status ground-pg-backup-check.timer`, and whether the storage answers from that machine |
+| `BackupNotTried` | `journalctl -u ground-pg-backup-try`. Mostly too little room on the disk. A copy that cannot be brought back is none |
+| `PostgresNoPrimary` | `patronictl -c /etc/patroni/config.yml list` on any of its machines. Two of three have to run |
+| `PostgresTwoPrimaries` | on the one that `patronictl list` does not call Leader: `systemctl restart patroni` |
+| `PostgresMachineAway`, `PostgresEtcdAway` | the machine, then `journalctl -u patroni -u etcd`. If it is lost, put an empty one with the same address there and run `ground` again |
+| `PostgresReplicaAlone` | `journalctl -u patroni` there. If its log is gone: `patronictl reinit` |
+| `PostgresMoved` | nothing, but look why the old one went |
+| `PostgresPaused` | `patronictl resume` |
+| `PostgresEtcdSlow` | something else writes to that disk, or it is too slow |
 | `RabbitTakesNothing` | more memory or disk for RabbitMQ, or empty the queue that is largest. Until then all who send wait |
 | `RabbitDeadMessages` | the log of the program that reads the queue says why it failed. Repair it, then move the messages back or delete them |
 | `RabbitNobodyReads`, `RabbitReaderBehind` | the program that reads the queue is away or too slow. If nobody needs it any more, delete the queue |

@@ -1,0 +1,79 @@
+rule_files: [alerts.yml]
+evaluation_interval: 1m
+tests:
+  - name: the primary goes, another takes over, the old one is back but does not follow
+    interval: 1m
+    input_series:
+      - { series: 'patroni_primary{namespace="a",scope="pg",node="1"}', values: '1x9 0x40' }
+      - { series: 'patroni_primary{namespace="a",scope="pg",node="2"}', values: '0x12 1x40' }
+      - { series: 'patroni_replica{namespace="a",scope="pg",node="1"}', values: '0x9 1x40' }
+      - { series: 'patroni_postgres_streaming{namespace="a",scope="pg",node="1"}', values: '0x50' }
+      - { series: 'patroni_postgres_timeline{namespace="a",scope="pg",node="1"}', values: '3x9 0x40' }
+      - { series: 'patroni_postgres_timeline{namespace="a",scope="pg",node="2"}', values: '3x12 4x40' }
+    alert_rule_test:
+      - { eval_time: 9m, alertname: PostgresNoPrimary, exp_alerts: [] }
+      - eval_time: 12m
+        alertname: PostgresNoPrimary
+        exp_alerts:
+          - exp_labels: { severity: critical, namespace: a, scope: pg }
+            exp_annotations: { summary: 'No machine of pg takes writes.' }
+      - { eval_time: 14m, alertname: PostgresNoPrimary, exp_alerts: [] }
+      - eval_time: 14m
+        alertname: PostgresMoved
+        exp_alerts:
+          - exp_labels: { severity: warning, namespace: a, scope: pg }
+            exp_annotations: { summary: 'Another machine of pg takes the writes now.' }
+      - { eval_time: 30m, alertname: PostgresMoved, exp_alerts: [] }
+      - eval_time: 16m
+        alertname: PostgresReplicaAlone
+        exp_alerts:
+          - exp_labels: { severity: warning, namespace: a, scope: pg, node: '1' }
+            exp_annotations: { summary: 'The replica 1 of pg does not follow the primary, so it cannot take over.' }
+
+  - name: two primaries, a pause that nobody ended, and machines that are away
+    interval: 1m
+    input_series:
+      - { series: 'patroni_primary{namespace="a",scope="pg",node="1"}', values: '1x80' }
+      - { series: 'patroni_primary{namespace="a",scope="pg",node="2"}', values: '0x5 1x74' }
+      - { series: 'patroni_is_paused{namespace="a",scope="pg",node="1"}', values: '1x80' }
+      - { series: 'up{job="patroni",namespace="a",node="3"}', values: '0x80' }
+      - { series: 'up{job="patroni",namespace="a",node="2"}', values: '1x80' }
+      - { series: 'patroni_postgres_running{namespace="a",scope="pg",node="2"}', values: '0x80' }
+      - { series: 'up{job="machines-etcd",namespace="a",node="3"}', values: '0x80' }
+      - { series: 'machines_etcd_server_has_leader{namespace="a",node="1"}', values: '1x80' }
+    alert_rule_test:
+      - { eval_time: 5m, alertname: PostgresTwoPrimaries, exp_alerts: [] }
+      - eval_time: 10m
+        alertname: PostgresTwoPrimaries
+        exp_alerts:
+          - exp_labels: { severity: critical, namespace: a, scope: pg }
+            exp_annotations: { summary: '2 machines of pg think that they take the writes.' }
+      - eval_time: 70m
+        alertname: PostgresPaused
+        exp_alerts:
+          - exp_labels: { severity: warning, namespace: a, scope: pg }
+            exp_annotations: { summary: 'Patroni of pg is paused: nobody takes over when the primary dies.' }
+      - eval_time: 10m
+        alertname: PostgresMachineAway
+        exp_alerts:
+          - exp_labels: { severity: warning, job: patroni, namespace: a, node: '3' }
+            exp_annotations: { summary: 'Postgres on 3 does not run. With three machines, the next one that goes stops all writes.' }
+          - exp_labels: { severity: warning, namespace: a, scope: pg, node: '2' }
+            exp_annotations: { summary: 'Postgres on 2 does not run. With three machines, the next one that goes stops all writes.' }
+      - eval_time: 10m
+        alertname: PostgresEtcdAway
+        exp_alerts:
+          - exp_labels: { severity: warning, job: machines-etcd, namespace: a, node: '3' }
+            exp_annotations: { summary: 'etcd on 3 is away. Without two of three no machine can take over.' }
+  - name: a slow disk
+    interval: 1m
+    input_series:
+      - { series: 'machines_etcd_disk_wal_fsync_duration_seconds_bucket{namespace="a",node="1",le="0.256"}', values: '0+1x40' }
+      - { series: 'machines_etcd_disk_wal_fsync_duration_seconds_bucket{namespace="a",node="1",le="0.512"}', values: '0+10x40' }
+      - { series: 'machines_etcd_disk_wal_fsync_duration_seconds_bucket{namespace="a",node="1",le="+Inf"}', values: '0+10x40' }
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: PostgresEtcdSlow
+        exp_alerts:
+          - exp_labels: { severity: warning, namespace: a, node: '1' }
+            exp_annotations: { summary: 'The disk of etcd on 1 needs 509.2ms for a write. The primary may move without need.' }

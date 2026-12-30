@@ -1,0 +1,47 @@
+groups:
+  - name: patroni
+    rules:
+      - alert: PostgresNoPrimary
+        expr: sum by (namespace, scope) (patroni_primary) == 0
+        for: 1m
+        labels: { severity: critical }
+        annotations: { summary: 'No machine of {{ $labels.scope }} takes writes.' }
+      # The one that Patroni lost, or whose Patroni hangs, may not know it. It cannot commit alone while pg_synchronous_mode is quorum.
+      - alert: PostgresTwoPrimaries
+        expr: sum by (namespace, scope) (patroni_primary) > 1
+        for: 2m
+        labels: { severity: critical }
+        annotations: { summary: '{{ $value }} machines of {{ $labels.scope }} think that they take the writes.' }
+      - alert: PostgresMachineAway
+        expr: up{job="patroni"} == 0 or on (namespace, node) patroni_postgres_running == 0
+        for: 5m
+        labels: { severity: warning }
+        annotations: { summary: 'Postgres on {{ $labels.node }} does not run. With three machines, the next one that goes stops all writes.' }
+      - alert: PostgresReplicaAlone
+        expr: patroni_replica == 1 and patroni_postgres_streaming == 0
+        for: 5m
+        labels: { severity: warning }
+        annotations: { summary: 'The replica {{ $labels.node }} of {{ $labels.scope }} does not follow the primary, so it cannot take over.' }
+      - alert: PostgresMoved
+        expr: |
+          max by (namespace, scope) (patroni_postgres_timeline)
+            > max by (namespace, scope) (max_over_time(patroni_postgres_timeline[15m] offset 5m))
+        labels: { severity: warning }
+        annotations: { summary: 'Another machine of {{ $labels.scope }} takes the writes now.' }
+      # After work on it somebody forgot `patronictl resume`.
+      - alert: PostgresPaused
+        expr: max by (namespace, scope) (patroni_is_paused) == 1
+        for: 1h
+        labels: { severity: warning }
+        annotations: { summary: 'Patroni of {{ $labels.scope }} is paused: nobody takes over when the primary dies.' }
+      # Each machine says it alone, also the one that is cut off.
+      - alert: PostgresEtcdAway
+        expr: up{job="machines-etcd"} == 0 or on (namespace, node) machines_etcd_server_has_leader == 0
+        for: 5m
+        labels: { severity: warning }
+        annotations: { summary: 'etcd on {{ $labels.node }} is away. Without two of three no machine can take over.' }
+      - alert: PostgresEtcdSlow
+        expr: histogram_quantile(0.99, sum by (namespace, node, le) (rate(machines_etcd_disk_wal_fsync_duration_seconds_bucket[5m]))) > 0.256
+        for: 10m
+        labels: { severity: warning }
+        annotations: { summary: 'The disk of etcd on {{ $labels.node }} needs {{ $value | humanizeDuration }} for a write. The primary may move without need.' }
