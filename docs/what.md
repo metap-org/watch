@@ -75,7 +75,7 @@ newest errors. A click on a tile opens the page of it.
 | Node Exporter Full | rfmoz | everything about one machine |
 
 Ours are only those that nobody else can have, or that nobody has: All at a glance, One program, Programs on metap, Logs, What it runs on, The cluster itself,
-The watching itself, and one page of ClickHouse with the votes of Keeper, its disks and the parts of a partition.
+The watching itself, and one page of ClickHouse with who leads Keeper, how far copies are behind, its disks and the parts of a partition.
 
 - A tile shows how many copies answer. It is red with 0 when one that ran in the last 6 hours is gone. A database counts when it answers itself: the program that
   measures it can be well while the database is away.
