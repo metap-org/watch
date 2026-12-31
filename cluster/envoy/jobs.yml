@@ -12,5 +12,5 @@ scrape_configs:
       - { source_labels: [__meta_kubernetes_pod_name], target_label: instance }
     metric_relabel_configs:
       - source_labels: [__name__]
-        regex: envoy_(http_downstream_rq_xx|http_downstream_cx_active|http_downstream_rq_time_bucket|server_days_until_first_cert_expiring|cluster_upstream_rq_xx)
+        regex: envoy_(http_downstream_(rq_xx|rq_active|cx_active|rq_time_bucket)|server_(days_until_first_cert_expiring|uptime)|cluster_upstream_(rq_xx|rq_time_bucket|rq_retry|rq_timeout|cx_connect_fail))
         action: keep

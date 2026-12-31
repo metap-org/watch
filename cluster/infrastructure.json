@@ -130,7 +130,8 @@
             "lineWidth": 2,
             "fillOpacity": 0,
             "showPoints": "never"
-          }
+          },
+          "noValue": "none"
         },
         "overrides": []
       },
@@ -319,7 +320,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "topk(8, max by (namespace, pod, container) (container_memory_working_set_bytes) / max by (namespace, pod, container) (kube_pod_container_resource_limits{resource=\"memory\"}))",
+          "expr": "topk(8, max by (namespace, pod, container) (container_memory_working_set_bytes) / (((((max by (namespace, pod, container) (kube_pod_container_resource_limits{resource=\"memory\"}) > 0) > 0) > 0) > 0) > 0))",
           "legendFormat": "{{pod}} {{container}}"
         }
       ],
@@ -421,7 +422,8 @@
             "lineWidth": 2,
             "fillOpacity": 0,
             "showPoints": "never"
-          }
+          },
+          "noValue": "only in a cluster"
         },
         "overrides": []
       },
@@ -588,6 +590,18 @@
     }
   ],
   "links": [
+    {
+      "type": "link",
+      "title": "All at a glance",
+      "url": "/d/overview",
+      "keepTime": true,
+      "targetBlank": false,
+      "icon": "apps",
+      "tooltip": "",
+      "tags": [],
+      "asDropdown": false,
+      "includeVars": false
+    },
     {
       "type": "dashboards",
       "title": "More about",

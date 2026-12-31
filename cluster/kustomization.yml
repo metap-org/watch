@@ -27,6 +27,7 @@ configMapGenerator:
       - infrastructure.yml
       - metap-jobs.yml=metap/jobs.yml
       - metap-alerts.yml=metap/alerts.yml
+      - caddy-jobs.yml=caddy/jobs.yml
       - clickhouse-jobs.yml=clickhouse/jobs.yml
       - clickhouse-alerts.yml=clickhouse/alerts.yml
       - envoy-jobs.yml=envoy/jobs.yml
@@ -49,9 +50,16 @@ configMapGenerator:
       - valkey-jobs.yml=valkey/jobs.yml
   - name: dashboards
     files:
+      - overview.json
+      - program.json
       - infrastructure.json
       - logs.json
+      - watching.json
       - metap.json=metap/dashboard.json
+  # `kubectl apply` takes 256 KB for one ConfigMap, so there are two.
+  - name: dashboards-technologies
+    files:
+      - caddy.json=caddy/dashboard.json
       - clickhouse.json=clickhouse/dashboard.json
       - envoy.json=envoy/dashboard.json
       - kafka.json=kafka/dashboard.json

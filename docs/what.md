@@ -12,6 +12,7 @@
 | Kafka | an exporter by Strimzi, or `kafka-exporter` |
 | Storage | SeaweedFS itself. In a cloud its provider watches it |
 | Gateway | its proxies, also when the next certificate ends |
+| Caddy | itself, where a product has one in front of its programs |
 | Copies of the databases | the time of the last good nightly job, or that of the archive. On machines outside, what the storage itself has |
 
 - **Postgres has no measures for each database**, as every customer has one. The usual ones made two rows for each of 837 databases. Ask
@@ -37,12 +38,35 @@ spec: { containers: [{ ports: [{ name: metrics, containerPort: 15692 }] }] }
 | `seaweedfs` | itself, with `-metricsPort` |
 | `rabbitmq` | itself, with the plugin `rabbitmq_prometheus`, port 15692 |
 | `clickhouse` | itself, port 9363, with the lines at the head of its `jobs.yml` in `config.d` |
+| `caddy` | itself, with the global option `metrics` and a site such as `:2019 { metrics /metrics }`. `app` on the pod is its name, so `ServiceDown` tells of it |
 
 A network policy must let the namespace `monitoring` in. The proxies of Envoy Gateway and the parts of RKE2 need nothing.
 
 Tried on 2026-12-27 in k3s in Docker, with the stores of staging in one namespace and RabbitMQ and ClickHouse in another: all were found. A queue without a reader,
 one with a slow reader, messages in a `.dlq`, RabbitMQ without memory, and ClickHouse with too many parts and with writes that it refused each brought their alert.
 `RabbitPeersAway`, `ClickHouseWritesFail`, `ClickHouseReadOnly` and `ClickHouseReplicaBehind` have tests of their rules but were not caused.
+
+- **`queries.yml` needs Postgres 16** for "Found in memory" and "Pages from the disk". An older one leaves these two empty.
+- **"Longest open transaction"** has with `postgres-exporter` only those of its own login. CloudNativePG sees all.
+
+## The dashboards
+
+Grafana opens with **All at a glance**: a tile for each program and each thing they stand on, green or red, then twelve numbers, the alerts that fire and the
+newest errors. A click on a tile opens the page of it.
+
+| Dashboard | For |
+|---|---|
+| One program | choose it on top: its requests, slowest routes, what it asks others, jobs, connections to Postgres, CPU, memory, errors in its log and slow traces |
+| Programs on metap | all programs next to each other |
+| What it runs on, The cluster itself | nodes, pods, disks; RKE2 |
+| Postgres and PgBouncer, Valkey, Kafka, Storage, Gateway, Caddy, RabbitMQ, ClickHouse | each technology. The last row is the CPU and memory of its pods |
+| Logs | the lines of all |
+| The watching itself | Prometheus, Loki, Tempo and Alertmanager, and who sends the most measures |
+
+- A tile shows how many copies answer. It is red with 0 when one that ran in the last 6 hours is gone. A database counts when it answers itself: the program that
+  measures it can be well while the database is away.
+- A page of something that the cluster does not have is empty.
+- `kubectl apply` takes 256 KB for a ConfigMap, so the dashboards are in two, and `make check` looks at their size.
 
 ## The cluster itself
 

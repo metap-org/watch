@@ -1,0 +1,20 @@
+# Caddy in front of the programs of a product. Its global option `metrics` must be on, and a port of its own must serve them, see ../../docs/what.md.
+# It gets the label service, as the programs do, so ServiceDown and CopyDown of ../metap tell when it is away.
+scrape_configs:
+  - job_name: caddy
+    kubernetes_sd_configs:
+      - { role: pod, selectors: [{ role: pod, label: watch=caddy }] }
+    file_sd_configs: [{ files: [/etc/prometheus/*-machines.yml] }]
+    relabel_configs:
+      # A pod by its port, and a machine by its label.
+      - { source_labels: [__meta_kubernetes_pod_container_port_name, watch], regex: '(metrics);|;caddy', action: keep }
+      - { source_labels: [__meta_kubernetes_pod_phase], regex: Succeeded|Failed, action: drop }
+      - { source_labels: [__meta_kubernetes_namespace], regex: (.+), target_label: namespace }
+      - { source_labels: [__meta_kubernetes_pod_label_app], regex: (.+), target_label: service }
+      - { source_labels: [__meta_kubernetes_pod_label_cell], regex: (.+), target_label: cell }
+      - { source_labels: [__meta_kubernetes_pod_name], regex: (.+), target_label: instance }
+      - { regex: watch, action: labeldrop }
+    metric_relabel_configs:
+      # It counts a request once for each handler that it goes through. What a site does in `handle` is a subroute.
+      - { source_labels: [__name__, handler], regex: caddy_http_.+;(|[^s].*|s[^u].*), action: drop }
+      - { source_labels: [__name__], regex: caddy_http_(request_duration_seconds_(bucket|count|sum)|requests_in_flight|(request|response)_size_bytes_sum)|process_(cpu_seconds_total|resident_memory_bytes|open_fds|start_time_seconds), action: keep }

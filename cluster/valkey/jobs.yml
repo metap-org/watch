@@ -13,6 +13,6 @@ scrape_configs:
       - { source_labels: [__meta_kubernetes_pod_name], regex: (.+), target_label: instance }
       - { regex: watch, action: labeldrop }
     metric_relabel_configs:
-      - { source_labels: [__name__], regex: redis_(up|memory_.+|keyspace_.+|evicted_keys_total|commands_processed_total|instance_info|connected_slaves|master_link_up|aof_last_write_status), action: keep }
+      - { source_labels: [__name__], regex: redis_(up|uptime_in_seconds|memory_.+|keyspace_.+|evicted_keys_total|commands_(total|processed_total|duration_seconds_total|failed_calls_total|rejected_calls_total)|instance_info|connected_slaves|connected_clients|max_clients|rejected_connections_total|net_(in|out)put_bytes_total|db_keys(_expiring)?|master_link_up|aof_last_write_status), action: keep }
       # These say which one is the primary, and change with each start of it or when another one takes over.
       - { regex: master_host|master_port|master_replid|process_id|redis_build_id|run_id|os, action: labeldrop }
