@@ -5,11 +5,12 @@ Watches a Kubernetes cluster and all products in it: measures, logs, traces and 
 
 | Folder | What it is |
 |---|---|
-| [`cluster/`](cluster/kustomization.yml) | Prometheus, Alertmanager, Grafana, Loki, Tempo, and a folder for each technology with its alerts and dashboard. Once for each cluster |
+| [`cluster/`](cluster/kustomization.yml) | Prometheus, Alertmanager, Grafana, Loki, Tempo, and a folder for each technology with its alerts and dashboards. Once for each cluster |
 | [`three-nodes/`](three-nodes/kustomization.yml) | instead of `cluster/`, with copies on three nodes and measures for a year |
 | [`lines/`](docs/lines.md) | ClickHouse, for a product with so many requests that a search in Loki takes too long. Add it to one of the two |
 | [`s3-outside/`](docs/what.md#an-s3-outside) | keeps logs, traces and old measures in an S3 outside of the cluster. Add it to one of the first two |
 | [`mockhub/`](mockhub/kustomization.yml) | plays Telegram, Slack, mail and SMS in staging, so nobody real is told |
+| [`dashboards/`](dashboards/take.py) | where the dashboards of each technology come from. `make dashboards` takes them |
 | [`outside/`](outside/compose.yml) | looks at a site from another place, for when the whole cluster is gone |
 
 [What it watches](docs/what.md) says what each part does, what every alert means and what to do about it.

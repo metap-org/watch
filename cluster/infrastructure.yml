@@ -2,6 +2,11 @@
 # These are warnings, as the rules about programs say it when buyers notice something. critical: data can be lost, or nobody
 # gets in.
 groups:
+  # The dashboard of CloudNativePG asks for it, as kube-prometheus has it.
+  - name: containers
+    rules:
+      - record: node_namespace_pod_container:container_cpu_usage_seconds_total:sum_irate
+        expr: sum by (node, namespace, pod, container) (irate(container_cpu_usage_seconds_total[5m]))
   - name: infrastructure
     rules:
       - alert: NodeAway

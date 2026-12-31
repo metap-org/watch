@@ -15,11 +15,15 @@ scrape_configs:
       # It speaks for the server.
       - { source_labels: [__meta_kubernetes_pod_label_watch], regex: postgres, target_label: instance, replacement: postgres }
       - { regex: watch, action: labeldrop }
+      # The dashboard of CloudNativePG asks for these. A machine pg-1 is server 1 of pg.
+      - { source_labels: [instance], regex: (.+), target_label: pod }
+      - { source_labels: [instance], regex: '(.+)-[0-9]+', target_label: cluster }
+      - { source_labels: [__meta_kubernetes_pod_label_cnpg_io_cluster], regex: (.+), target_label: cluster }
     metric_relabel_configs:
-      # CloudNativePG puts its name before ours.
+      # CloudNativePG puts its name before ours, and postgres-exporter does not put it before those of the dashboard.
       - { source_labels: [__name__], regex: cnpg_(postgres_.+), target_label: __name__ }
-      # Its own have rows for each database too.
-      - { source_labels: [__name__], regex: postgres_.+|barman_cloud_.+, action: keep }
+      - { source_labels: [__name__], regex: '(backends|pg_(database|postmaster|replication|settings|stat_[a-z]+))_(.+)', target_label: __name__, replacement: 'cnpg_${1}_$3' }
+      - { source_labels: [__name__], regex: postgres_.+|barman_cloud_.+|cnpg_.+, action: keep }
       - { regex: server, action: labeldrop }
   - job_name: pgbouncer
     kubernetes_sd_configs:
@@ -34,7 +38,21 @@ scrape_configs:
       - { source_labels: [__meta_kubernetes_pod_name], regex: (.+), target_label: instance }
       - { regex: watch, action: labeldrop }
     metric_relabel_configs:
-      # The others have many rows for each database, and so for each workspace. Of these it has one, while the workspace is busy.
+      # Its name before version 0.12 of the exporter, which the dashboard has.
+      - { source_labels: [__name__], regex: pgbouncer_stats_totals_(.+), target_label: __name__, replacement: pgbouncer_stats_$1 }
+      # 15 rows for each database, and so for each workspace, while it is busy. PgBouncer forgets one that is not.
       - source_labels: [__name__]
-        regex: pgbouncer_(up|used_clients|used_servers|config_.+|pools_client_waiting_connections|pools_client_maxwait_seconds)
+        regex: "pgbouncer_(up|used_clients|used_servers|config_.+|databases_(current|max)_connections|\
+          pools_(client_(active|waiting)_connections|client_maxwait_seconds|server_(active|idle|login|testing|used)_connections)|\
+          stats_(queries_(duration_seconds|pooled)|received_bytes|sent_bytes|server_in_transaction_seconds|sql_transactions_pooled)_total)"
         action: keep
+  # Whether the operator CloudNativePG does its work.
+  - job_name: postgres-operator
+    kubernetes_sd_configs:
+      - { role: pod, selectors: [{ role: pod, label: app.kubernetes.io/name=cloudnative-pg }] }
+    relabel_configs:
+      - { source_labels: [__meta_kubernetes_pod_container_port_name], regex: metrics, action: keep }
+      - { source_labels: [__meta_kubernetes_namespace], target_label: namespace }
+      - { source_labels: [__meta_kubernetes_pod_name], target_label: instance }
+    metric_relabel_configs:
+      - { source_labels: [__name__], regex: controller_runtime_(reconcile|webhook_requests)_total, action: keep }

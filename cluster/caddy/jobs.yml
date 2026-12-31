@@ -16,5 +16,5 @@ scrape_configs:
       - { regex: watch, action: labeldrop }
     metric_relabel_configs:
       # It counts a request once for each handler that it goes through. What a site does in `handle` is a subroute.
-      - { source_labels: [__name__, handler], regex: caddy_http_.+;(|[^s].*|s[^u].*), action: drop }
-      - { source_labels: [__name__], regex: caddy_http_(request_duration_seconds_(bucket|count|sum)|requests_in_flight|(request|response)_size_bytes_sum)|process_(cpu_seconds_total|resident_memory_bytes|open_fds|start_time_seconds), action: keep }
+      - { source_labels: [__name__, handler], regex: 'caddy_http_.+;(|[^s].*|s[^u].*)', action: drop }
+      - { source_labels: [__name__], regex: caddy_http_(request_duration_seconds_(bucket|count|sum)|requests_(in_flight|total)|(request|response)_size_bytes_sum)|process_(cpu_seconds_total|resident_memory_bytes|open_fds|start_time_seconds), action: keep }

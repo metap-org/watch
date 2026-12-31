@@ -200,7 +200,7 @@
                 "value": [
                   {
                     "title": "Open",
-                    "url": "/d/kafka"
+                    "url": "/d/kafka-exporter"
                   }
                 ]
               }
@@ -1030,7 +1030,7 @@
           "links": [
             {
               "title": "Open",
-              "url": "/d/kafka"
+              "url": "/d/kafka-exporter"
             }
           ]
         },

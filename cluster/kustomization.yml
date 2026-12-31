@@ -56,18 +56,19 @@ configMapGenerator:
       - logs.json
       - watching.json
       - metap.json=metap/dashboard.json
-  # `kubectl apply` takes 256 KB for one ConfigMap, so there are two.
-  - name: dashboards-technologies
-    files:
-      - caddy.json=caddy/dashboard.json
-      - clickhouse.json=clickhouse/dashboard.json
-      - envoy.json=envoy/dashboard.json
-      - kafka.json=kafka/dashboard.json
-      - postgres.json=postgres/dashboard.json
-      - rabbitmq.json=rabbitmq/dashboard.json
-      - rke2.json=rke2/dashboard.json
-      - seaweedfs.json=seaweedfs/dashboard.json
-      - valkey.json=valkey/dashboard.json
+  # From the makers of each technology, see ../dashboards. `kubectl apply` takes 256 KB for one ConfigMap, so there are several.
+  - name: dashboards-messages
+    files: [kafka.json=kafka/kafka.json, kafka-kraft.json=kafka/kraft.json, kafka-exporter.json=kafka/exporter.json]
+  - { name: dashboards-rabbitmq, files: [rabbitmq/rabbitmq.json] }
+  - name: dashboards-databases
+    files: [postgres.json=postgres/cloudnativepg.json, postgres/pgbouncer.json, valkey.json=valkey/redis.json]
+  - { name: dashboards-storage, files: [seaweedfs/seaweedfs.json] }
+  - { name: dashboards-clickhouse, files: [clickhouse-server.json=clickhouse/server.json] }
+  - name: dashboards-clickhouse-cluster
+    files: [clickhouse.json=clickhouse/dashboard.json, clickhouse-replica.json=clickhouse/replica.json, clickhouse-latency.json=clickhouse/latency.json]
+  - { name: dashboards-nodes, files: [node-exporter.json] }
+  - name: dashboards-cluster
+    files: [rke2.json=rke2/dashboard.json, gateway.json=envoy/proxies.json, gateway-routes.json=envoy/routes.json, caddy/caddy.json]
   - { name: grafana, files: [grafana-source.yml, grafana-dashboards.yml] }
   - { name: alertmanager, files: [alertmanager.sh, alertmanager.yml, alertmanager.tmpl] }
   - { name: kube-state-metrics, files: [rke2/copies.yml] }

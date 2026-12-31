@@ -46,27 +46,43 @@ Tried on 2026-12-27 in k3s in Docker, with the stores of staging in one namespac
 one with a slow reader, messages in a `.dlq`, RabbitMQ without memory, and ClickHouse with too many parts and with writes that it refused each brought their alert.
 `RabbitPeersAway`, `ClickHouseWritesFail`, `ClickHouseReadOnly` and `ClickHouseReplicaBehind` have tests of their rules but were not caused.
 
-- **`queries.yml` needs Postgres 16** for "Found in memory" and "Pages from the disk". An older one leaves these two empty.
-- **"Longest open transaction"** has with `postgres-exporter` only those of its own login. CloudNativePG sees all.
+- **`queries.yml` of Postgres needs version 16** for one measure of the alerts' numbers. With `postgres-exporter`, the time of the oldest transaction is
+  that of its own login only. CloudNativePG sees all.
+- **Of Strimzi's brokers** come numbers when `metricsConfig` of the `Kafka` names a ConfigMap with `cluster/kafka/measures.yml`. Without it the two
+  dashboards of the brokers are empty, and that of topics and readers is not.
 
 ## The dashboards
 
 Grafana opens with **All at a glance**: a tile for each program and each thing they stand on, green or red, then twelve numbers, the alerts that fire and the
 newest errors. A click on a tile opens the page of it.
 
-| Dashboard | For |
-|---|---|
-| One program | choose it on top: its requests, slowest routes, what it asks others, jobs, connections to Postgres, CPU, memory, errors in its log and slow traces |
-| Programs on metap | all programs next to each other |
-| What it runs on, The cluster itself | nodes, pods, disks; RKE2 |
-| Postgres and PgBouncer, Valkey, Kafka, Storage, Gateway, Caddy, RabbitMQ, ClickHouse | each technology. The last row is the CPU and memory of its pods |
-| Logs | the lines of all |
-| The watching itself | Prometheus, Loki, Tempo and Alertmanager, and who sends the most measures |
+**Those of the technologies are not ours.** They come from who makes each, or are what most people use, and `dashboards/take.py` says from which commit.
+`make dashboards` takes them again. Do not edit them: change the commit there, and look at the difference.
+
+| Dashboard | From | Shows |
+|---|---|---|
+| Postgres | CloudNativePG | servers, replication, the log and its archive, backups, checkpoints, settings, transactions, locks, sizes |
+| PgBouncer | Grafana Labs | who waits, connections, time of statements |
+| Kafka: the brokers, and KRaft | Strimzi | controllers, partitions without enough copies, traffic, disks, Java, votes |
+| Kafka: topics and readers | Strimzi | messages, and how far each reader is |
+| Valkey and Redis | redis_exporter | memory, commands and their time, hits, keys that went |
+| SeaweedFS | SeaweedFS | masters, volumes, filer, S3, upkeep |
+| ClickHouse: a server | grafana.com 14192 | inserts, queries, merges, parts, ZooKeeper or Keeper, pools, distributed tables |
+| ClickHouse: copies and Keeper, disks and network | Grafana Labs | queues of copies, read-only tables, latency |
+| RabbitMQ | RabbitMQ | nodes, queues, messages, connections |
+| Gateway: proxies, and what is behind it | Envoy Gateway | connections, answers, time, health of what is behind |
+| Caddy | Grafana Labs | requests, answers, time |
+| Node Exporter Full | rfmoz | everything about one machine |
+
+Ours are only those that nobody else can have, or that nobody has: All at a glance, One program, Programs on metap, Logs, What it runs on, The cluster itself,
+The watching itself, and one page of ClickHouse with the votes of Keeper, its disks and the parts of a partition.
 
 - A tile shows how many copies answer. It is red with 0 when one that ran in the last 6 hours is gone. A database counts when it answers itself: the program that
   measures it can be well while the database is away.
-- A page of something that the cluster does not have is empty.
-- `kubectl apply` takes 256 KB for a ConfigMap, so the dashboards are in two, and `make check` looks at their size.
+- A page of something that the cluster does not have is empty. So is a panel about a part that nobody uses, such as erasure coding of SeaweedFS.
+- Postgres tells of its 50 busiest databases only, as there is one for each workspace.
+- Prometheus keeps only what a dashboard or an alert asks for. `make check` fails when a dashboard asks for more, and when a ConfigMap is larger than
+  `kubectl apply` takes.
 
 ## The cluster itself
 

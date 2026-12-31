@@ -10,7 +10,15 @@ scrape_configs:
       - { source_labels: [__meta_kubernetes_namespace], target_label: namespace }
       - { source_labels: [__meta_kubernetes_pod_label_cell], target_label: cell }
       - { source_labels: [__meta_kubernetes_pod_name], target_label: instance }
+      # The dashboards of Envoy Gateway ask for it.
+      - { source_labels: [__meta_kubernetes_pod_name], target_label: pod }
     metric_relabel_configs:
       - source_labels: [__name__]
-        regex: envoy_(http_downstream_(rq_xx|rq_active|cx_active|rq_time_bucket)|server_(days_until_first_cert_expiring|uptime)|cluster_upstream_(rq_xx|rq_time_bucket|rq_retry|rq_timeout|cx_connect_fail))
+        regex: "envoy_(\
+          http_downstream_(rq_(xx|active|total|time_bucket)|cx_(active|total|rx_bytes_total|tx_bytes_total))|\
+          tcp_downstream_cx_(total|rx_bytes_total|tx_bytes_total)|\
+          listener_(downstream_cx_active|ssl_certificate_expiration_unix_time_seconds)|\
+          server_(days_until_first_cert_expiring|uptime|live|memory_allocated|memory_heap_size)|\
+          cluster_(membership_(healthy|total|degraded|excluded)|outlier_detection_ejections_active|\
+          upstream_(rq_(xx|total|time_bucket|retry|timeout)|cx_(active|total|connect_fail|rx_bytes_total|tx_bytes_total))))"
         action: keep

@@ -1,4 +1,4 @@
-# kafka-exporter, and that of Strimzi.
+# How far each reader is, and the copies of partitions: kafka-exporter, and that of Strimzi. Then the brokers themselves.
 scrape_configs:
   - job_name: kafka
     kubernetes_sd_configs:
@@ -12,4 +12,31 @@ scrape_configs:
       - { source_labels: [__meta_kubernetes_namespace], regex: (.+), target_label: namespace }
       - { source_labels: [__meta_kubernetes_pod_label_cell], regex: (.+), target_label: cell }
       - { source_labels: [__meta_kubernetes_pod_name], regex: (.+), target_label: instance }
+      # The dashboards of Strimzi ask for these.
+      - { source_labels: [__meta_kubernetes_pod_label_strimzi_io_cluster], regex: (.+), target_label: strimzi_io_cluster }
       - { regex: watch, action: labeldrop }
+    metric_relabel_configs:
+      - { source_labels: [__name__], regex: kafka_.+, action: keep }
+  # What Strimzi exports with `metricsConfig` and the rules in measures.yml.
+  - job_name: kafka-brokers
+    kubernetes_sd_configs:
+      - { role: pod, selectors: [{ role: pod, label: strimzi.io/component-type=kafka }] }
+    relabel_configs:
+      - { source_labels: [__meta_kubernetes_pod_container_port_name], regex: tcp-prometheus, action: keep }
+      - { source_labels: [__meta_kubernetes_pod_phase], regex: Succeeded|Failed, action: drop }
+      - { source_labels: [__meta_kubernetes_namespace], target_label: namespace }
+      - { source_labels: [__meta_kubernetes_pod_name], target_label: instance }
+      - { source_labels: [__meta_kubernetes_pod_name], target_label: kubernetes_pod_name }
+      - { source_labels: [__meta_kubernetes_pod_container_name], target_label: container }
+      - { regex: __meta_kubernetes_pod_label_(strimzi_io_(cluster|name)), action: labelmap }
+    metric_relabel_configs:
+      - source_labels: [__name__]
+        regex: "jvm_(gc_collection_seconds_(count|sum)|memory_used_bytes|threads_current)|process_open_fds|kafka_(\
+          cluster_partition_(atminisr|underminisr|replicascount)|log_log_size|\
+          controller_(controllerstats_uncleanleaderelections_total|kafkacontroller_(activecontroller|fencedbroker|offlinepartitions)count)|\
+          network_socketserver_networkprocessoravgidle_percent|server_(\
+          brokertopicmetrics_(bytesin|bytesout|failedfetchrequests|failedproducerequests|messagesin|totalfetchrequests|totalproducerequests)_total|\
+          kafkarequesthandlerpool_requesthandleravgidle_percent|kafkaserver_linux_disk_(read|write)_bytes|replicamanager_.+|\
+          socket_server_metrics_connection_count|raftchannelmetrics_(incoming_byte|outgoing_byte|request|response)_total|\
+          raftmetrics_(append_records_rate|commit_latency_avg|current_.+|fetch_records_rate|high_watermark|log_end_offset)))"
+        action: keep
