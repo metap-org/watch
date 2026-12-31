@@ -86,7 +86,7 @@ spec:
             - { name: GF_LOG_LEVEL, value: warn }
             - { name: GF_ANALYTICS_REPORTING_ENABLED, value: 'false' }
             - { name: GF_ANALYTICS_CHECK_FOR_UPDATES, value: 'false' }
-            - { name: GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH, value: /etc/grafana/dashboards/metap.json }
+            - { name: GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH, value: /etc/grafana/dashboards/overview.json }
           ports: [{ name: http, containerPort: 3000 }]
           readinessProbe: { httpGet: { path: /api/health, port: http } }
           resources: { requests: { cpu: 50m, memory: 128Mi }, limits: { memory: 512Mi } }
@@ -96,7 +96,18 @@ spec:
             - { name: dashboards, mountPath: /etc/grafana/dashboards }
       volumes:
         - { name: config, configMap: { name: grafana } }
-        - { name: dashboards, configMap: { name: dashboards } }
+        - name: dashboards
+          projected:
+            sources:
+              - configMap: { name: dashboards }
+              - configMap: { name: dashboards-messages }
+              - configMap: { name: dashboards-rabbitmq }
+              - configMap: { name: dashboards-databases }
+              - configMap: { name: dashboards-storage }
+              - configMap: { name: dashboards-clickhouse }
+              - configMap: { name: dashboards-clickhouse-cluster }
+              - configMap: { name: dashboards-nodes }
+              - configMap: { name: dashboards-cluster }
 ---
 apiVersion: v1
 kind: Service

@@ -15,5 +15,36 @@ scrape_configs:
       - { regex: watch, action: labeldrop }
     metric_relabel_configs:
       - source_labels: [__name__]
-        regex: ClickHouse(Metrics_(Query|MemoryTracking|ReadonlyReplica|BackgroundMergesAndMutationsPool(Task|Size)|TCPConnection|HTTPConnection)|ProfileEvents_(Query|(Disk)?S3WriteRequestsErrors|SelectQuery|InsertQuery|Failed(Select|Insert)Query|(Select|Insert)QueryTimeMicroseconds|InsertedRows|SelectedRows|DelayedInserts|RejectedInserts|QueryMemoryLimitExceeded)|AsyncMetrics_(MaxPartCountForPartition|TotalPartsOfMergeTreeTables|TotalBytesOfMergeTreeTables|ReplicasMaxAbsoluteDelay|Uptime|Keeper(IsLeader|IsFollower|SyncedFollowers)|Disk(Available|Total)_.+))
+        regex: "ClickHouse(\
+          AsyncMetrics_(\
+            KeeperIsFollower|KeeperIsLeader|KeeperSyncedFollowers|MaxPartCountForPartition|NumberOfDatabases|NumberOfTables|\
+            ReplicasMaxAbsoluteDelay|ReplicasMaxQueueSize|TotalBytesOfMergeTreeTables|TotalPartsOfMergeTreeTables|Uptime|\
+            Disk(Available|Total)_.+)|\
+          Metrics_(\
+            BackgroundBufferFlushSchedulePoolTask|BackgroundDistributedSchedulePoolTask|BackgroundFetchesPoolTask|\
+            BackgroundMergesAndMutationsPoolSize|BackgroundMergesAndMutationsPoolTask|\
+            BackgroundMessageBrokerSchedulePoolTask|BackgroundMovePoolTask|BackgroundSchedulePoolTask|\
+            DiskSpaceReservedForMerge|DistributedFilesToInsert|DistributedSend|EphemeralNode|HTTPConnection|\
+            InterserverConnection|MemoryTracking|PartsCommitted|PartsCompact|PartsDeleteOnDestroy|PartsDeleting|\
+            PartsOutdated|PartsPreCommitted|PartsTemporary|PartsWide|Query|QueryPreempted|ReadonlyReplica|Revision|\
+            TCPConnection|VersionInteger|ZooKeeperRequest|ZooKeeperSession|ZooKeeperWatch)|\
+          ProfileEvents_(\
+            CannotRemoveEphemeralNode|CompressedReadBufferBlocks|CompressedReadBufferBytes|DelayedInserts|\
+            DelayedInsertsMilliseconds|DiskReadElapsedMicroseconds|DiskWriteElapsedMicroseconds|\
+            DistributedConnectionFailAtAll|DistributedConnectionFailTry|DistributedDelayedInserts|\
+            DistributedDelayedInsertsMilliseconds|DistributedRejectedInserts|DistributedSyncInsertionTimeoutExceeded|\
+            FailedInsertQuery|FailedQuery|FailedSelectQuery|FileOpen|InsertQuery|InsertQueryTimeMicroseconds|InsertedBytes|\
+            InsertedRows|MarkCacheHits|MarkCacheMisses|Merge|MergeTotalMilliseconds|MergeTreeDataWriterBlocks|\
+            MergeTreeDataWriterCompressedBytes|MergeTreeDataWriterRows|MergeTreeDataWriterUncompressedBytes|MergedRows|\
+            MergedUncompressedBytes|NetworkReceiveElapsedMicroseconds|NetworkSendElapsedMicroseconds|Query|\
+            QueryMemoryLimitExceeded|QueryTimeMicroseconds|ReadBackoff|ReadBufferFromFileDescriptorRead|\
+            ReadBufferFromFileDescriptorReadBytes|ReadBufferFromFileDescriptorReadFailed|ReadCompressedBytes|RejectedInserts|\
+            ReplicatedDataLoss|ReplicatedPartChecks|ReplicatedPartFailedFetches|ReplicatedPartFetches|\
+            ReplicatedPartFetchesOfMerged|ReplicatedPartMerges|ReplicatedPartMutations|Seek|SelectQuery|\
+            SelectQueryTimeMicroseconds|SelectedBytes|SelectedMarks|SelectedParts|SelectedRanges|SelectedRows|SlowRead|\
+            UncompressedCacheHits|UncompressedCacheMisses|WriteBufferFromFileDescriptorWrite|\
+            WriteBufferFromFileDescriptorWriteBytes|ZooKeeperBytesReceived|ZooKeeperBytesSent|ZooKeeperCheck|ZooKeeperClose|\
+            ZooKeeperCreate|ZooKeeperExists|ZooKeeperGet|ZooKeeperHardwareExceptions|ZooKeeperInit|ZooKeeperList|\
+            ZooKeeperMulti|ZooKeeperRemove|ZooKeeperSet|ZooKeeperTransactions|ZooKeeperUserExceptions|\
+            ZooKeeperWaitMicroseconds|ZooKeeperWatchResponse|(Disk)?S3WriteRequestsErrors))"
         action: keep

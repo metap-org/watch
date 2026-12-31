@@ -15,7 +15,10 @@ scrape_configs:
       - { regex: watch, action: labeldrop }
     metric_relabel_configs:
       - source_labels: [__name__]
-        regex: rabbitmq_(alarms_.+|unreachable_cluster_peers_count|connections|channels|process_resident_memory_bytes|resident_memory_limit_bytes|disk_space_available_bytes|queue_messages_(published|acked|redelivered)_total|build_info)
+        regex: "rabbitmq_(alarms_.+|unreachable_cluster_peers_count|build_info|identity_info|erlang_uptime_seconds|\
+          (connections|channels)(_(opened|closed)_total)?|queues(_(created|declared|deleted)_total)?|\
+          process_(resident_memory_bytes|open_fds|max_fds)|resident_memory_limit_bytes|disk_space_available(_limit)?_bytes|\
+          queue_messages_(ready|unacked|(published|acked|redelivered)_total)|global_.+|message_size_bytes_(bucket|count|sum))"
         action: keep
   - job_name: rabbitmq-queues
     metrics_path: /metrics/detailed
